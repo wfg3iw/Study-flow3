@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>StudyFlow Pro - AI Study Assistant</title>
+<title>StudyFlow Pro - AI Study Assistant for free </title>
 
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
@@ -193,6 +193,15 @@ tailwind.config = {
   .speech-wave.active span:nth-child(3) { animation-delay: 0.3s; }
   .speech-wave.active span:nth-child(4) { animation-delay: 0.45s; }
   @keyframes speechWave { to { height: 15px; } }
+  .quran-ayah { transition: background-color 0.2s, border-color 0.2s, transform 0.2s; }
+  .quran-ayah:hover { transform: translateY(-1px); }
+  .quran-ayah.active { background: rgba(16, 185, 129, 0.15); border-color: rgba(16, 185, 129, 0.5); box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.12); }
+  .mushaf-page { background: #fffdf5; color: #25352b; border: 1px solid #d7cba8; box-shadow: 0 12px 36px rgba(70, 55, 25, 0.12), inset 0 0 0 7px #fffdf5, inset 0 0 0 8px #e5d9b8; }
+  .dark .mushaf-page { background: #f7f1df; color: #25352b; }
+  .mushaf-page-content { font-family: 'Tajawal', serif; line-height: 2.35; }
+  .mushaf-ayah { border-radius: 8px; padding: 1px 2px; transition: background-color 0.2s, color 0.2s; }
+  .mushaf-ayah:hover { background: rgba(16, 185, 129, 0.11); }
+  .mushaf-ayah.active { background: rgba(16, 185, 129, 0.22); color: #075c41; box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.13); }
 </style>
 </head>
 
@@ -332,7 +341,25 @@ tailwind.config = {
       </div>
     </header>
     <div id="content" class="flex-1 overflow-y-auto scrollbar-hide p-6"></div>
+         <footer class="shrink-0 px-4 py-3 text-center text-xs text-slate-500 border-t border-slate-200 dark:border-slate-800">
+       © 2026 StudyFlow. All rights reserved. · Developed by Osama Mahmoud Abdelgawad
+     </footer>
   </main>
+</div>
+
+<div id="quranMiniPlayer" class="hidden fixed bottom-3 inset-x-3 sm:inset-x-auto sm:end-4 sm:bottom-4 sm:w-[min(22rem,calc(100vw-2rem))] z-40 bg-white/95 dark:bg-slate-900/95 glass border border-emerald-200 dark:border-emerald-900 rounded-2xl px-3 py-2.5 shadow-xl">
+  <div class="flex items-center gap-2.5">
+    <div class="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0"><i data-lucide="book-open" class="w-4 h-4"></i></div>
+    <div class="min-w-0 flex-1">
+      <p id="quranPlayerTitle" class="font-bold text-xs truncate">تلاوة القرآن الكريم</p>
+      <p id="quranPlayerStatus" class="text-[11px] text-slate-500 truncate">اختر آية لبدء الاستماع</p>
+    </div>
+    <button type="button" onclick="playPreviousQuranAyah()" aria-label="الآية السابقة" title="الآية السابقة" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="skip-back" class="w-4 h-4"></i></button>
+    <button id="quranPlayPauseBtn" type="button" onclick="toggleQuranPlayback()" aria-label="إيقاف مؤقت" title="إيقاف مؤقت" class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center hover:bg-emerald-700"><i data-lucide="pause" class="w-4 h-4"></i></button>
+    <button type="button" onclick="playNextQuranAyah(true)" aria-label="الآية التالية" title="الآية التالية" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="skip-forward" class="w-4 h-4"></i></button>
+    <button type="button" onclick="closeQuranPlayer()" aria-label="إخفاء مشغل القرآن مع استمرار التلاوة" title="إخفاء المشغل مع استمرار التلاوة" class="p-2 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
+  </div>
+  <audio id="quranAudio" preload="none" class="hidden" aria-label="تلاوة القرآن الكريم بصوت الشيخ محمد صديق المنشاوي" onended="playNextQuranAyah()" onplay="updateQuranPlayButton()" onpause="updateQuranPlayButton()" onerror="quranAudioError()"></audio>
 </div>
 
 <div id="modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop bg-black/50 glass">
@@ -372,6 +399,14 @@ let quranSurahList = [];
 let quranRequestId = 0;
 let quranAudioTracks = [];
 let quranAudioIndex = 0;
+let quranLoadedData = null;
+let quranPageNumber = 1;
+let quranPageData = null;
+let quranPlayingAyahNumber = null;
+let quranPlayerVisible = false;
+let quranAudioEdition = 'ar.minshawi';
+let quranAudioEditions = [{ identifier: 'ar.minshawi', name: 'الشيخ محمد صديق المنشاوي' }];
+let quranEditionsLoaded = false;
 
 // ============================================================================
 // I18N
@@ -544,8 +579,10 @@ function t(key) { return translations[state.user.language]?.[key] || key; }
 // PERSISTENCE
 // ============================================================================
 function save() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
-  catch (e) { console.error('Save error:', e); }
+  try {
+    // Action callbacks are runtime-only; don't persist buttons that cannot work after reload.
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state, (key, value) => key === 'actions' ? undefined : value));
+  } catch (e) { console.error('Save error:', e); }
 }
 
 const AUDIO_DB_NAME = 'studyflow_audio_v1';
@@ -599,6 +636,13 @@ function load() {
       state = { ...state, ...parsed };
       if (!state.activeDays) state.activeDays = [];
       if (!state.aiMessages) state.aiMessages = [];
+      // Older saved chats may contain action labels without their non-serializable callbacks.
+      state.aiMessages = state.aiMessages.map(message => {
+        if (Array.isArray(message.actions) && message.actions.some(action => typeof action.action !== 'function' && typeof action.fn !== 'function')) {
+          return { ...message, actions: [] };
+        }
+        return message;
+      });
       if (!state.audioLabels) state.audioLabels = { lessons: '', timer: '' };
       if (!state.aiMemory) state.aiMemory = { lastSubjectMentioned: null, lastAction: null, conversationTopics: [], userPreferences: {} };
       if (!state.user.dailyGoal) state.user.dailyGoal = 3;
@@ -664,12 +708,30 @@ function toast(msg, type = 'success') {
   const el = document.createElement('div');
   el.className = `${colors[type]} text-white px-4 py-3 rounded-xl shadow-lg animate-slide-up flex items-center gap-2 max-w-sm pointer-events-auto`;
   el.innerHTML = `<i data-lucide="${icons[type]}" class="w-5 h-5 flex-shrink-0"></i><span class="text-sm font-medium">${msg}</span>`;
+  el.style.touchAction = 'pan-y';
   document.getElementById('toasts').appendChild(el);
   lucide.createIcons();
-  setTimeout(() => {
-    el.style.opacity = '0'; el.style.transition = 'opacity 0.3s';
-    setTimeout(() => el.remove(), 300);
-  }, 3000);
+
+  let touchStartX = null;
+  let dismissed = false;
+  const dismissToast = () => {
+    if (dismissed) return;
+    dismissed = true;
+    el.style.transition = 'transform 0.2s ease, opacity 0.2s ease';
+    el.style.transform = `translateX(${touchStartX === null ? 24 : (touchStartX < window.innerWidth / 2 ? -120 : 120)}px)`;
+    el.style.opacity = '0';
+    setTimeout(() => el.remove(), 220);
+  };
+  el.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'touch') touchStartX = event.clientX;
+  });
+  el.addEventListener('pointerup', event => {
+    if (touchStartX !== null && Math.abs(event.clientX - touchStartX) >= 55) dismissToast();
+    touchStartX = null;
+  });
+  el.addEventListener('pointercancel', () => { touchStartX = null; });
+
+  setTimeout(dismissToast, 3000);
 }
 
 function openModal(html) {
@@ -695,12 +757,28 @@ function getLocalDateStr(date = new Date()) {
 
 function getTodayStr() { return getLocalDateStr(); }
 
+function getSessionDateStr(session) {
+  const date = new Date(session.date);
+  return Number.isNaN(date.getTime()) ? '' : getLocalDateStr(date);
+}
+
+function getSessionMinutesForDate(dateStr) {
+  return state.sessions
+    .filter(session => getSessionDateStr(session) === dateStr)
+    .reduce((sum, session) => sum + (Number(session.duration) || 0), 0);
+}
+
+function formatStudyDuration(minutes) {
+  const total = Math.max(0, Math.round(Number(minutes) || 0));
+  return `${Math.floor(total / 60)}${t('hours')} ${total % 60}${t('mins')}`;
+}
+
 function trackDailyUsage() {
   const today = getTodayStr();
   if (!state.activeDays.includes(today)) {
     state.activeDays.push(today);
     const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
-    const yesterdayStr = yesterday.toISOString().split('T')[0];
+    const yesterdayStr = getLocalDateStr(yesterday);
     if (state.user.lastActiveDate === yesterdayStr || state.user.lastActiveDate === null) state.user.streak++;
     else if (state.user.lastActiveDate !== today) state.user.streak = 1;
     state.user.lastActiveDate = today;
@@ -826,6 +904,7 @@ class AIEngine {
   
   // Main processing function
   processMessage(userMessage) {
+    this.lang = state.user.language;
     const msg = userMessage.toLowerCase().trim();
     
     // Extract entities
@@ -993,19 +1072,21 @@ class AIEngine {
     }
     
     // Get stats
-    if (/(احصائيات|stats|statistics|تقارير|reports|أدائي|progress|تقدمي)/i.test(msg) ||
+    if (/(احصائ|إحصائ|stats|statistics|تقارير|reports|progress|تقدمي)/i.test(msg) ||
         /(كام|how many|كم)\s*(ساعة|hour|جلسة|session)/i.test(msg)) {
       return AI_ACTIONS.GET_STATS;
     }
     
-    // Study tips
-    if (/(نصائح|tips|advice|ازاي|how to|إزاي|كيف|advice for)/i.test(msg) && /(مذاكرة|study|تركيز|focus|دراسة)/i.test(msg)) {
+    // Study tips (also recognize a standalone request such as "نصيحة" or "tips").
+    if (/(نصائح|نصيحة|نصيحه|نصيحتك|tips|advice|ازاي|how to|إزاي|كيف)/i.test(msg) &&
+        (/(مذاكرة|study|تركيز|focus|دراسة|إنتاجية|إنتاج|productivity)/i.test(msg) || /^(نصيحة|نصيحه|نصائح|tips|advice)[؟?!.\s]*$/i.test(msg))) {
       return AI_ACTIONS.GET_STUDY_TIPS;
     }
     
     // Get schedule
-    if (/(جدول|schedule|مواعيد|appointments)\s*(اليوم|today|بكره|tomorrow|الأسبوع|week)/i.test(msg) ||
-        /(ايش|what)\s*(عندي|have)\s*(اليوم|today)/i.test(msg)) {
+    if (/(جدول|schedule|مواعيد|appointments)\s*(اليوم|النهارده|today|بكره|tomorrow|الأسبوع|week)/i.test(msg) ||
+        /(ايش|ايه|إيه|ماذا|وش)\s*(عندي|لدي)\s*(اليوم|النهارده|today)/i.test(msg) ||
+        /what\s+(do\s+i\s+)?have\s+(today)/i.test(msg)) {
       return AI_ACTIONS.GET_SCHEDULE;
     }
     
@@ -1152,52 +1233,37 @@ class AIEngine {
         response = this.generateLessonsList();
         break;
         
-      case AI_ACTIONS.START_SESSION:
-        actions.push({
-          label: this.lang === 'ar' ? '🚀 ابدأ جلسة مذاكرة' : '🚀 Start study session',
-          action: () => {
-            switchView('timer');
-            return true;
-          }
-        });
-        
-        if (entities.subject) {
-          timerState.subjectId = entities.subject.id;
+      case AI_ACTIONS.START_SESSION: {
+        if (state.subjects.length === 0) {
           response = this.lang === 'ar'
-            ? `تمام! هبدأ جلسة مذاكرة لمادة "${entities.subject.name}". اختار المدة:`
-            : `Got it! Starting a study session for "${entities.subject.name}". Choose duration:`;
-          
-          [25, 50].forEach(dur => {
-            actions.push({
-              label: `${dur} ${this.lang === 'ar' ? 'دقيقة' : 'min'}`,
-              action: () => {
-                timerState.mode = dur === 25 ? 'pomodoro' : 'deep';
-                timerState.seconds = dur * 60;
-                switchView('timer');
-                setTimeout(() => toggleTimer(), 300);
-                return true;
-              }
-            });
+            ? 'أضف مادة أولًا، وبعدها أقدر أبدأ لك جلسة مذاكرة.'
+            : 'Add a subject first, then I can start a study session for you.';
+          actions.push({
+            label: this.lang === 'ar' ? '📚 إضافة مادة' : '📚 Add a subject',
+            action: () => { switchView('subjects'); return true; }
           });
-        } else {
-          response = this.lang === 'ar'
-            ? 'يلا نبدأ! اختار المدة:'
-            : "Let's start! Choose duration:";
-          
-          [25, 50].forEach(dur => {
-            actions.push({
-              label: `${dur} ${this.lang === 'ar' ? 'دقيقة' : 'min'}`,
-              action: () => {
-                timerState.mode = dur === 25 ? 'pomodoro' : 'deep';
-                timerState.seconds = dur * 60;
-                switchView('timer');
-                setTimeout(() => toggleTimer(), 300);
-                return true;
-              }
-            });
-          });
+          break;
         }
+        const selectedSubject = entities.subject || state.subjects[0];
+        timerState.subjectId = selectedSubject.id;
+        response = this.lang === 'ar'
+          ? `جاهز! سأبدأ جلسة ${selectedSubject.name}. اختر مدتها:`
+          : `Ready! I’ll start a ${selectedSubject.name} session. Choose a duration:`;
+        [25, 50].forEach(duration => {
+          actions.push({
+            label: `${duration} ${this.lang === 'ar' ? 'دقيقة' : 'min'}`,
+            action: () => {
+              timerState.subjectId = selectedSubject.id;
+              timerState.mode = duration === 25 ? 'pomodoro' : 'deep';
+              timerState.seconds = duration * 60;
+              switchView('timer');
+              setTimeout(() => toggleTimer(), 300);
+              return true;
+            }
+          });
+        });
         break;
+      }
         
       case AI_ACTIONS.GET_STATS:
         response = this.generateStats();
@@ -1241,6 +1307,9 @@ class AIEngine {
         break;
     }
     
+    if (response && typeof response === 'object') {
+      return { text: response.text || '', actions: [...actions, ...(response.actions || [])] };
+    }
     return { text: response, actions };
   }
   
@@ -1474,11 +1543,11 @@ class AIEngine {
   generateStats() {
     const totalMinutes = state.sessions.reduce((s, x) => s + x.duration, 0);
     const completedTasks = state.tasks.filter(t => t.completed).length;
-    const todayMinutes = state.sessions.filter(s => s.date.startsWith(getTodayStr())).reduce((sum, s) => sum + s.duration, 0);
+    const todayMinutes = getSessionMinutesForDate(getTodayStr());
     
     if (this.lang === 'ar') {
       let msg = `📊 **إحصائياتك:**\n\n`;
-      msg += `⏱️ إجمالي الدراسة: **${Math.floor(totalMinutes/60)}${t('hours')} ${totalMinutes%60}${t('mins')}**\n`;
+              msg += `⏱️ إجمالي الدراسة: **${formatStudyDuration(totalMinutes)}**\n`;
       msg += `📅 النهارده: **${todayMinutes}${t('mins')}**\n`;
       msg += `🎯 جلسات: **${state.sessions.length}**\n`;
       msg += `✅ مهام مكتملة: **${completedTasks}/${state.tasks.length}**\n`;
@@ -1501,7 +1570,7 @@ class AIEngine {
       return msg;
     } else {
       let msg = `📊 **Your Stats:**\n\n`;
-      msg += `⏱️ Total study: **${Math.floor(totalMinutes/60)}${t('hours')} ${totalMinutes%60}${t('mins')}**\n`;
+              msg += `⏱️ Total study: **${formatStudyDuration(totalMinutes)}**\n`;
       msg += `📅 Today: **${todayMinutes}${t('mins')}**\n`;
       msg += `🎯 Sessions: **${state.sessions.length}**\n`;
       msg += `✅ Tasks done: **${completedTasks}/${state.tasks.length}**\n`;
@@ -1526,86 +1595,90 @@ class AIEngine {
   }
   
   generateStudyTips(entities) {
-    const tips_ar = [
-      {
-        title: '🍅 تقنية بومودورو',
-        desc: 'ذاكر 25 دقيقة ثم خذ استراحة 5 دقائق. بعد 4 جلسات، خذ استراحة طويلة 15-30 دقيقة.',
-        action: { label: 'ابدأ جلسة 25 دقيقة', action: () => { timerState.mode = 'pomodoro'; timerState.seconds = 25*60; switchView('timer'); setTimeout(() => toggleTimer(), 300); return true; } }
-      },
-      {
-        title: '🎯 تقنية العمل العميق',
-        desc: 'للتركيز العالي: 50 دقيقة متواصلة + 10 دقائق راحة. مثالية للمواد الصعبة.',
-        action: { label: 'ابدأ جلسة 50 دقيقة', action: () => { timerState.mode = 'deep'; timerState.seconds = 50*60; switchView('timer'); setTimeout(() => toggleTimer(), 300); return true; } }
-      },
-      {
-        title: '📝 المراجعة النشطة',
-        desc: 'بدل ما تقرأ فقط، حاول تشرح اللي فهمته بصوت عالي أو تكتبه بكلماتك.',
-      },
-      {
-        title: '💤 النوم الكافي',
-        desc: 'النوم 7-8 ساعات بيساعد المخ يثبت المعلومات. تجنب السهر قبل الامتحانات.',
-      },
-      {
-        title: '🧠 التكرار المتباعد',
-        desc: 'راجع المعلومات بعد يوم، ثم 3 أيام، ثم أسبوع. ده بيثبّت المعلومات في الذاكرة طويلة المدى.',
-      },
-      {
-        title: '🎵 بيئة مناسبة',
-        desc: 'اختار مكان هادي بعيد عن المشتتات. بعض الناس بيفضلوا موسيقى Lo-fi أو صوت المطر.',
-      },
-    ];
-    
-    const tips_en = [
-      {
-        title: '🍅 Pomodoro Technique',
-        desc: 'Study 25 minutes then take 5 min break. After 4 sessions, take a long 15-30 min break.',
-        action: { label: 'Start 25 min session', action: () => { timerState.mode = 'pomodoro'; timerState.seconds = 25*60; switchView('timer'); setTimeout(() => toggleTimer(), 300); return true; } }
-      },
-      {
-        title: '🎯 Deep Work',
-        desc: 'For high focus: 50 min straight + 10 min break. Perfect for difficult subjects.',
-        action: { label: 'Start 50 min session', action: () => { timerState.mode = 'deep'; timerState.seconds = 50*60; switchView('timer'); setTimeout(() => toggleTimer(), 300); return true; } }
-      },
-      {
-        title: '📝 Active Recall',
-        desc: 'Instead of just reading, try explaining what you understood out loud or write it in your own words.',
-      },
-      {
-        title: '💤 Enough Sleep',
-        desc: '7-8 hours of sleep helps the brain consolidate information. Avoid staying up late before exams.',
-      },
-      {
-        title: '🧠 Spaced Repetition',
-        desc: 'Review after 1 day, then 3 days, then a week. This consolidates info in long-term memory.',
-      },
-      {
-        title: '🎵 Good Environment',
-        desc: 'Choose a quiet place away from distractions. Some prefer Lo-fi music or rain sounds.',
-      },
-    ];
-    
-    const tips = this.lang === 'ar' ? tips_ar : tips_en;
-    
-    // Pick 2-3 random tips
-    const selected = [];
-    const indices = [];
-    while (selected.length < 3 && indices.length < tips.length) {
-      const idx = Math.floor(Math.random() * tips.length);
-      if (!indices.includes(idx)) {
-        indices.push(idx);
-        selected.push(tips[idx]);
-      }
-    }
-    
-    let msg = this.lang === 'ar' ? '💡 **نصائح للدراسة الفعّالة:**\n\n' : '💡 **Effective study tips:**\n\n';
-    const actions = [];
-    
-    selected.forEach(tip => {
-      msg += `**${tip.title}**\n${tip.desc}\n\n`;
-      if (tip.action) actions.push(tip.action);
+    const ar = this.lang === 'ar';
+    const todayMinutes = getSessionMinutesForDate(getTodayStr());
+    const goalMinutes = Math.max(1, Number(state.user.dailyGoal) || 3) * 60;
+    const last7 = Array.from({ length: 7 }, (_, index) => {
+      const date = new Date();
+      date.setDate(date.getDate() - index);
+      return getSessionMinutesForDate(getLocalDateStr(date));
     });
-    
-    return { text: msg, actions };
+    const weeklyAverage = Math.round(last7.reduce((sum, value) => sum + value, 0) / 7);
+    const recentSessions = state.sessions.filter(session => {
+      const date = new Date(session.date);
+      return !Number.isNaN(date.getTime()) && Date.now() - date.getTime() <= 7 * 24 * 60 * 60 * 1000;
+    });
+    const averageSession = recentSessions.length
+      ? Math.round(recentSessions.reduce((sum, session) => sum + (Number(session.duration) || 0), 0) / recentSessions.length)
+      : 0;
+    const tips = [];
+
+    if (weeklyAverage < goalMinutes * 0.6) {
+      tips.push(ar
+        ? { title: '🎯 هدف صغير قابل للاستمرار', desc: `متوسطك آخر 7 أيام ${weeklyAverage} دقيقة يوميًا مقابل هدف ${goalMinutes} دقيقة. ابدأ اليوم بجلسة واحدة 25 دقيقة، ثم زد الوقت تدريجيًا بدل محاولة تعويض كل شيء دفعة واحدة.` }
+        : { title: '🎯 Make the goal manageable', desc: `Your 7-day average is ${weeklyAverage} minutes a day against a ${goalMinutes}-minute goal. Start with one 25-minute session today and build gradually instead of trying to catch up all at once.` });
+    } else if (weeklyAverage >= goalMinutes) {
+      tips.push(ar
+        ? { title: '🌟 حافظ على التقدم بدون إنهاك', desc: `متوسطك ${weeklyAverage} دقيقة يوميًا، وقد وصلت لهدفك اليومي. حافظ على روتين ثابت وخذ فواصل قصيرة حتى تستمر بجودة وتركيز.` }
+        : { title: '🌟 Sustain your progress', desc: `Your average is ${weeklyAverage} minutes a day, meeting your daily goal. Keep a steady routine and take short breaks to protect focus and consistency.` });
+    } else {
+      tips.push(ar
+        ? { title: '📈 خطوة واحدة ترفع إنجازك', desc: `أنجزت اليوم ${todayMinutes} من ${goalMinutes} دقيقة، ومتوسط الأسبوع ${weeklyAverage} دقيقة يوميًا. جرّب إضافة جلسة قصيرة واحدة بدل رفع الهدف كله.` }
+        : { title: '📈 One small step forward', desc: `Today you have studied ${todayMinutes} of ${goalMinutes} minutes; your weekly average is ${weeklyAverage} minutes a day. Try adding one short session rather than raising the whole target.` });
+    }
+
+    if (averageSession >= 50) {
+      tips.push(ar
+        ? { title: '⏸️ احمِ تركيزك بالفواصل', desc: `متوسط جلساتك الأخيرة ${averageSession} دقيقة. بعد كل فترة تركيز، ابتعد قليلًا عن الشاشة وتحرك أو اشرب ماء؛ الفواصل المنتظمة تساعد على الاستمرار.` }
+        : { title: '⏸️ Protect your focus with breaks', desc: `Your recent sessions average ${averageSession} minutes. After a focused block, step away from the screen, move around, or drink water; regular breaks help you sustain effort.` });
+    } else {
+      tips.push(ar
+        ? { title: '🧠 استرجع المعلومة بدل إعادة قراءتها', desc: 'بعد قراءة جزء قصير، أغلق الكتاب واكتب أو قل ما تتذكره، ثم راجع ما فاتك. الاسترجاع النشط من أساليب التعلم المدعومة بأبحاث تعليمية.' }
+        : { title: '🧠 Retrieve, don’t just reread', desc: 'After a short section, close the book and write or say what you remember, then check what you missed. Retrieval practice is a well-supported learning strategy.' });
+    }
+
+    tips.push(ar
+      ? { title: '🗓️ وزّع المراجعة على أيام', desc: 'راجع الموضوع على فترات متباعدة—مثل اليوم التالي، ثم بعد عدة أيام—بدل حشره في جلسة واحدة. اخلط بين الاسترجاع والمراجعة القصيرة.' }
+      : { title: '🗓️ Space out your reviews', desc: 'Revisit material over spaced sessions—such as the next day and again a few days later—instead of cramming it into one sitting. Combine review with active recall.' });
+
+    const stats = getSubjectStudyTotals();
+    const leastStudied = state.subjects
+      .map(subject => ({ subject, minutes: stats.find(item => item.subject.id === subject.id)?.minutes || 0 }))
+      .sort((a, b) => a.minutes - b.minutes)[0];
+    if (leastStudied && leastStudied.minutes > 0) {
+      tips.push(ar
+        ? { title: `📚 وازن وقتك بين المواد`, desc: `مادة ${leastStudied.subject.name} الأقل حصولًا على وقت دراسة حتى الآن. خصص لها جلسة مراجعة قصيرة، ثم قيّم صعوبتها قبل توزيع وقتك القادم.` }
+        : { title: '📚 Balance your subjects', desc: `${leastStudied.subject.name} has received the least study time so far. Give it a short review session, then reassess its difficulty before planning your next blocks.` });
+    }
+
+    const actions = [];
+    const target = entities.subject || leastStudied?.subject || state.subjects[0];
+    if (target) {
+      actions.push({
+        label: ar ? `ابدأ جلسة 25 دقيقة — ${target.name}` : `Start a 25-minute session — ${target.name}`,
+        action: () => {
+          timerState.subjectId = target.id;
+          timerState.mode = 'pomodoro';
+          timerState.seconds = 25 * 60;
+          switchView('timer');
+          setTimeout(() => toggleTimer(), 300);
+          return true;
+        }
+      });
+    } else {
+      actions.push({
+        label: ar ? 'أضف مادة للبدء' : 'Add a subject to get started',
+        action: () => { switchView('subjects'); return true; }
+      });
+    }
+
+    const productivity = state.sessions.length === 0 && state.tasks.length === 0
+      ? 0
+      : Math.min(100, Math.round((state.sessions.reduce((sum, session) => sum + (Number(session.duration) || 0), 0) / 60) * 5 + state.tasks.filter(task => task.completed).length * 10));
+    const intro = ar
+      ? `💡 **نصائح مناسبة لتقدمك** (إنجازك الحالي ${productivity}%):\n\n`
+      : `💡 **Tips tailored to your progress** (current productivity score: ${productivity}%):\n\n`;
+    return { text: intro + tips.slice(0, 3).map(tip => `**${tip.title}**\n${tip.desc}`).join('\n\n'), actions };
   }
   
   generateSchedule(entities) {
@@ -1677,7 +1750,7 @@ class AIEngine {
     if (this.lang === 'ar') {
       let msg = `📊 **تحليل أدائك:**\n\n`;
       msg += `📈 **النقاط القوية:**\n`;
-      msg += `• إجمالي الدراسة: ${Math.floor(totalMinutes/60)} ساعة\n`;
+      msg += `• إجمالي الدراسة: ${formatStudyDuration(totalMinutes)}\n`;
       msg += `• المتوسط اليومي: ${avgDaily} دقيقة\n`;
       if (goalAchievement >= 80) msg += `• تحقيق الهدف: ${goalAchievement}% 🎯\n`;
       if (bestHour) msg += `• أفضل وقت للدراسة: ${bestHour}:00 ⏰\n`;
@@ -1707,7 +1780,7 @@ class AIEngine {
     } else {
       let msg = `📊 **Your Performance Analysis:**\n\n`;
       msg += `📈 **Strengths:**\n`;
-      msg += `• Total study: ${Math.floor(totalMinutes/60)} hours\n`;
+      msg += `• Total study: ${formatStudyDuration(totalMinutes)}\n`;
       msg += `• Daily average: ${avgDaily} minutes\n`;
       if (goalAchievement >= 80) msg += `• Goal achievement: ${goalAchievement}% 🎯\n`;
       if (bestHour) msg += `• Best study time: ${bestHour}:00 ⏰\n`;
@@ -1939,7 +2012,7 @@ class AIEngine {
   getQuickStats() {
     const today = getTodayStr();
     return {
-      todayMinutes: state.sessions.filter(s => s.date.startsWith(today)).reduce((sum, s) => sum + s.duration, 0),
+      todayMinutes: getSessionMinutesForDate(today),
       pendingTasks: state.tasks.filter(t => !t.completed).length,
       todayLessons: state.lessons.filter(l => l.start.startsWith(today)).length,
       streak: state.user.streak
@@ -2141,20 +2214,20 @@ function escapeHtml(text) {
 
 function getQuickSuggestions() {
   const suggestions_ar = [
-    'اعرض احصائياتي',
+    'اعرض إحصائياتي',
     'ابدأ جلسة مذاكرة',
-    'نصائح للتركيز',
-    'ايش عندي النهارده',
-    'حلل أدائي',
-    'اعرض جدولي',
+    'اديني نصيحة للمذاكرة',
+    'اعرض المهام',
+    'ايه عندي النهارده',
+    'اعرض المواد',
   ];
   const suggestions_en = [
     'Show my stats',
-    'Start study session',
-    'Focus tips',
-    'What do I have today',
-    'Analyze my performance',
-    'Show my schedule',
+    'Start a study session',
+    'Give me a study tip',
+    'List tasks',
+    'What do I have today?',
+    'List subjects',
   ];
   return state.user.language === 'ar' ? suggestions_ar : suggestions_en;
 }
@@ -2406,14 +2479,36 @@ function renderTranslator() {
               <div class="px-4 py-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-3"><label for="speechVoice" class="text-xs font-medium text-slate-500">${ar ? 'الصوت / اللهجة' : 'Voice / accent'}</label><select id="speechVoice" class="flex-1 min-w-[150px] p-2 bg-slate-50 dark:bg-slate-800 rounded-lg text-xs border-0"><option value="">${ar ? 'الصوت الافتراضي للغة' : 'Default voice for language'}</option></select><label for="speechRate" class="text-xs font-medium text-slate-500">${ar ? 'السرعة' : 'Speed'}</label><select id="speechRate" class="p-2 bg-slate-50 dark:bg-slate-800 rounded-lg text-xs border-0"><option value="0.75">0.75×</option><option value="0.9" selected>0.9×</option><option value="1">1×</option><option value="1.1">1.1×</option></select></div>
             </section>
           </div>
-          <div class="flex flex-wrap gap-3">
-            <button id="translateSubmit" type="submit" class="flex-1 min-w-[180px] py-3.5 gradient-bg text-white rounded-xl font-bold shadow-lg flex items-center justify-center gap-2"><i data-lucide="languages" class="w-5 h-5"></i>${ar ? 'ترجم الآن' : 'Translate now'}</button>
+          <div class="flex flex-wrap items-center gap-3">
             <button id="clearTranslationBtn" type="button" class="px-5 py-3.5 bg-slate-100 dark:bg-slate-800 rounded-xl font-bold flex items-center justify-center gap-2"><i data-lucide="rotate-ccw" class="w-4 h-4"></i>${ar ? 'مسح' : 'Clear'}</button>
+            <span class="text-xs text-slate-500">${ar ? 'تتم الترجمة تلقائياً أثناء الكتابة.' : 'Translation happens automatically as you type.'}</span>
           </div>
         </form>
         <p id="translatorStatus" class="text-xs text-center text-slate-500" role="status" aria-live="polite">${ar ? 'النطق يعتمد على الأصوات المتاحة في جهازك أو متصفحك.' : 'Speech options depend on voices available on your device or browser.'}</p>
       </div>
     </div>`;
+}
+
+let translatorDebounce = null;
+let translatorRequestId = 0;
+
+function scheduleTranslation(immediate = false) {
+  clearTimeout(translatorDebounce);
+  const requestId = ++translatorRequestId;
+  const input = document.getElementById('translateInput');
+  if (!input) return;
+  if (!input.value.trim()) {
+    const result = document.getElementById('translateResultText');
+    if (result) {
+      result.textContent = state.user.language === 'ar' ? 'ستظهر الترجمة هنا' : 'Your translation will appear here';
+      result.classList.add('text-slate-400');
+    }
+    document.getElementById('speakResultBtn').disabled = true;
+    document.getElementById('copyTranslationBtn').disabled = true;
+    setTranslatorStatus(state.user.language === 'ar' ? 'اكتب نصاً للترجمة تلقائياً.' : 'Type text to translate automatically.');
+    return;
+  }
+  translatorDebounce = setTimeout(() => translateText(null, requestId), immediate ? 0 : 450);
 }
 
 function initTranslator() {
@@ -2426,24 +2521,28 @@ function initTranslator() {
   swap.addEventListener('click', () => {
     [from.value, to.value] = [to.value, from.value];
     populateSpeechVoices();
+    scheduleTranslation();
   });
-  from.addEventListener('change', populateSpeechVoices);
-  to.addEventListener('change', populateSpeechVoices);
-  form.addEventListener('submit', translateText);
+  from.addEventListener('change', () => { populateSpeechVoices(); scheduleTranslation(); });
+  to.addEventListener('change', () => { populateSpeechVoices(); scheduleTranslation(); });
+  form.addEventListener('submit', event => { event.preventDefault(); scheduleTranslation(true); });
   input.addEventListener('input', () => {
     document.getElementById('translateCharCount').textContent = `${input.value.length} / 500`;
+    scheduleTranslation();
   });
   document.getElementById('speakSourceBtn').addEventListener('click', () => speakTranslatorText(input.value, from.value));
   document.getElementById('speakResultBtn').addEventListener('click', () => speakTranslatorText(document.getElementById('translateResultText').textContent, to.value, document.getElementById('speechVoice').value));
   document.getElementById('copyTranslationBtn').addEventListener('click', copyTranslation);
   document.getElementById('clearTranslationBtn').addEventListener('click', () => {
+    clearTimeout(translatorDebounce);
+    translatorRequestId++;
     input.value = '';
     document.getElementById('translateCharCount').textContent = '0 / 500';
     document.getElementById('translateResultText').textContent = state.user.language === 'ar' ? 'ستظهر الترجمة هنا' : 'Your translation will appear here';
     document.getElementById('translateResultText').classList.add('text-slate-400');
     document.getElementById('speakResultBtn').disabled = true;
     document.getElementById('copyTranslationBtn').disabled = true;
-    setTranslatorStatus('');
+    setTranslatorStatus(state.user.language === 'ar' ? 'اكتب نصاً للترجمة تلقائياً.' : 'Type text to translate automatically.');
     if ('speechSynthesis' in window) speechSynthesis.cancel();
   });
   populateSpeechVoices();
@@ -2501,24 +2600,28 @@ async function copyTranslation() {
   }
 }
 
-async function translateText(event) {
-  event.preventDefault();
+async function translateText(event, requestId = ++translatorRequestId) {
+  if (event) event.preventDefault();
   const input = document.getElementById('translateInput');
   const from = document.getElementById('translateFrom').value;
   const to = document.getElementById('translateTo').value;
   const result = document.getElementById('translateResultText');
-  const button = document.getElementById('translateSubmit');
   const text = input.value.trim();
   const ar = state.user.language === 'ar';
   if (!text) return;
   if (from === to) {
+    result.textContent = ar ? 'اختر لغتين مختلفتين للترجمة.' : 'Choose two different languages to translate.';
+    result.classList.add('text-slate-400');
+    document.getElementById('speakResultBtn').disabled = true;
+    document.getElementById('copyTranslationBtn').disabled = true;
     setTranslatorStatus(ar ? 'اختر لغتين مختلفتين للترجمة.' : 'Choose two different languages to translate.');
     return;
   }
-  button.disabled = true;
-  button.innerHTML = `<span class="ai-typing"><span></span><span></span><span></span></span>${ar ? 'جارٍ الترجمة...' : 'Translating...'}`;
   result.textContent = ar ? 'جارٍ الترجمة...' : 'Translating...';
   result.classList.remove('text-slate-400');
+  document.getElementById('speakResultBtn').disabled = true;
+  document.getElementById('copyTranslationBtn').disabled = true;
+  setTranslatorStatus(ar ? 'جارٍ الترجمة...' : 'Translating...');
   try {
     const params = new URLSearchParams({ q: text, langpair: `${from}|${to}` });
     const response = await fetch(`https://api.mymemory.translated.net/get?${params.toString()}`);
@@ -2526,18 +2629,17 @@ async function translateText(event) {
     const data = await response.json();
     const translated = data.responseData?.translatedText;
     if (data.responseStatus !== 200 || !translated) throw new Error('No translation returned');
+    if (requestId !== translatorRequestId) return;
     result.textContent = translated;
+    result.classList.remove('text-slate-400');
     document.getElementById('speakResultBtn').disabled = false;
     document.getElementById('copyTranslationBtn').disabled = false;
-    setTranslatorStatus(ar ? 'اكتملت الترجمة. اضغط «استمع» لسماع النطق.' : 'Translation complete. Press “Listen” to hear the pronunciation.');
+    setTranslatorStatus(ar ? 'اكتملت الترجمة تلقائياً. اضغط «استمع» لسماع النطق.' : 'Translation complete. Press “Listen” to hear it.');
   } catch (error) {
+    if (requestId !== translatorRequestId) return;
     result.textContent = ar ? 'تعذرت الترجمة الآن. تحقق من اتصال الإنترنت وحاول مرة أخرى.' : 'Translation failed. Check your internet connection and try again.';
     result.classList.add('text-slate-400');
     setTranslatorStatus(ar ? 'خدمة الترجمة تحتاج إلى اتصال بالإنترنت.' : 'The translation service requires an internet connection.');
-  } finally {
-    button.disabled = false;
-    button.innerHTML = `<i data-lucide="languages" class="w-5 h-5"></i>${ar ? 'ترجم الآن' : 'Translate now'}`;
-    lucide.createIcons();
   }
 }
 
@@ -2548,32 +2650,204 @@ if ('speechSynthesis' in window) speechSynthesis.addEventListener?.('voiceschang
 // ============================================================================
 function renderQuran() {
   return `
-    <div class="animate-fade-in max-w-4xl mx-auto space-y-6" dir="rtl">
-      <div class="bg-gradient-to-br from-emerald-600 to-teal-700 rounded-2xl p-6 text-white shadow-xl">
-        <div class="flex items-center gap-3 mb-2">
-          <i data-lucide="book-open-text" class="w-8 h-8"></i>
-          <h3 class="text-2xl font-bold">القرآن الكريم</h3>
+    <div class="animate-fade-in max-w-4xl mx-auto space-y-4 pb-8" dir="rtl">
+      <section class="relative overflow-hidden bg-gradient-to-br from-emerald-800 via-emerald-700 to-teal-800 rounded-3xl p-6 md:p-8 text-white shadow-lg">
+        <div class="relative flex items-center gap-4">
+          <div class="w-12 h-12 bg-white/15 rounded-2xl flex items-center justify-center"><i data-lucide="book-open-text" class="w-6 h-6"></i></div>
+          <div><p class="text-xs text-white/75">مصحف المدينة المنورة</p><h3 class="text-2xl font-bold">القرآن الكريم</h3><p class="text-sm text-white/80 mt-1">اختر السورة أو الصفحة، واضغط على الآية لبدء التلاوة.</p></div>
         </div>
-        <p class="text-white/85">اقرأ آيات القرآن الكريم واختر السورة التي تريدها.</p>
-      </div>
-      <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800">
-        <label for="quranSurahSelect" class="block text-sm font-bold mb-2">اختر السورة</label>
-        <div class="flex gap-2">
-          <select id="quranSurahSelect" onchange="selectedQuranSurah = Number(this.value); loadQuranSurah()" class="flex-1 p-3 bg-slate-50 dark:bg-slate-800 rounded-xl border-0">
+      </section>
+      <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label for="quranSurahSelect" class="block text-sm font-bold mb-2">السورة</label>
+          <select id="quranSurahSelect" onchange="selectedQuranSurah = Number(this.value); loadQuranSurah()" class="w-full p-3 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
             <option value="${selectedQuranSurah}">جارٍ تحميل السور...</option>
           </select>
-          <button type="button" onclick="changeQuranSurah(-1)" aria-label="السورة السابقة" class="px-4 bg-slate-100 dark:bg-slate-800 rounded-xl">السابق</button>
-          <button type="button" onclick="changeQuranSurah(1)" aria-label="السورة التالية" class="px-4 bg-slate-100 dark:bg-slate-800 rounded-xl">التالي</button>
         </div>
+        <div>
+          <label for="quranReciterSelect" class="block text-sm font-bold mb-2">القارئ</label>
+          <select id="quranReciterSelect" onchange="changeQuranReciter(this.value)" class="w-full p-3 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
+            <option value="ar.minshawi">الشيخ محمد صديق المنشاوي</option>
+          </select>
+        </div>
+      </section>
+      <div class="flex items-center justify-between gap-3 px-1">
+        <p id="quranStatus" class="text-sm text-slate-500" role="status" aria-live="polite">جارٍ تحميل القرآن الكريم...</p>
+        <span class="shrink-0 text-xs text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 px-3 py-1.5 rounded-full">اضغط على الآية للاستماع</span>
       </div>
-      <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800">
-        <p class="font-bold mb-3">استماع لتلاوة الشيخ محمد صديق المنشاوي</p>
-        <audio id="quranAudio" controls preload="none" class="w-full" aria-label="تلاوة القرآن الكريم بصوت الشيخ محمد صديق المنشاوي" onended="playNextQuranAyah()" onerror="quranAudioError()"></audio>
-      </div>
-      <p id="quranStatus" class="text-center text-sm text-slate-500" role="status" aria-live="polite">جارٍ تحميل القرآن الكريم...</p>
-      <div id="quranVerses" class="bg-white dark:bg-slate-900 rounded-2xl p-6 md:p-8 border border-slate-200 dark:border-slate-800 space-y-5"></div>
-      <p class="text-xs text-center text-slate-500">يتم جلب النص من خدمة AlQuran Cloud؛ يلزم الاتصال بالإنترنت لعرض السور.</p>
+      <section class="mushaf-page max-w-3xl mx-auto rounded-xl p-5 sm:p-8 md:p-10 min-h-[60vh] flex flex-col">
+        <div id="quranVerses" class="mushaf-page-content flex-1 text-center text-[1.35rem] sm:text-[1.65rem] md:text-[1.8rem] leading-[2.5]"></div>
+        <div class="flex items-center justify-between mt-6 pt-3 border-t border-[#d7cba8] text-sm text-[#64766b]">
+          <button type="button" onclick="changeQuranPage(-1)" class="px-4 py-2 rounded-lg hover:bg-emerald-50 disabled:opacity-40" aria-label="الصفحة السابقة">السابق</button>
+          <label class="flex items-center gap-2">صفحة <select id="quranPageSelect" onchange="goToQuranPage(this.value)" class="bg-transparent border-b border-[#a8b79f] px-1 py-1 text-center font-bold text-[#25352b]" aria-label="اختر رقم الصفحة"></select><span>من 604</span></label>
+          <button type="button" onclick="changeQuranPage(1)" class="px-4 py-2 rounded-lg hover:bg-emerald-50" aria-label="الصفحة التالية">التالي</button>
+        </div>
+      </section>
+      <section class="bg-white dark:bg-slate-900 rounded-2xl p-5 md:p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+        <div class="flex items-start gap-3">
+          <div class="w-11 h-11 rounded-xl bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0"><i data-lucide="audio-lines" class="w-5 h-5"></i></div>
+          <div><h3 class="text-lg font-bold">مختارات التلاوات والقراء</h3><p class="text-sm text-slate-500 mt-1">اختر قارئًا لتغيير صوت التلاوة، ثم اضغط على أي آية في المصحف للاستماع منها. تُعرض القراءات الصوتية المتاحة من مصدر المصحف.</p></div>
+        </div>
+        <div id="quranReciterCards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3" aria-live="polite">
+          <p class="sm:col-span-2 lg:col-span-3 text-sm text-slate-500 py-3">جارٍ تحميل قائمة القراء...</p>
+        </div>
+      </section>
+      <p class="text-xs text-center text-slate-500">نص المصحف والتلاوات الصوتية من خدمة AlQuran Cloud، ويلزم الاتصال بالإنترنت.</p>
     </div>`;
+}
+
+function renderQuranVerses(pageData) {
+  const container = document.getElementById('quranVerses');
+  if (!container || !pageData?.ayahs?.length) return;
+  let lastSurah = null;
+  const verses = pageData.ayahs.map(ayah => {
+    const surah = ayah.surah || {};
+    const heading = surah.number !== lastSurah
+      ? `<div class="text-center my-5"><span class="inline-block px-6 py-2 border-y border-[#c6b78f] text-emerald-800 font-bold text-xl">سُورَةُ ${escapeHtml(surah.name || '')}</span></div>`
+      : '';
+    lastSurah = surah.number;
+    return `${heading}<button type="button" id="quran-ayah-${ayah.number}" onclick="playQuranAyah(${ayah.number})" aria-label="استمع إلى الآية ${ayah.numberInSurah}" aria-current="${quranPlayingAyahNumber === ayah.number ? 'true' : 'false'}" class="mushaf-ayah focus:outline-none focus:ring-2 focus:ring-emerald-500">${escapeHtml(ayah.text)} <span class="inline-flex align-middle items-center justify-center w-7 h-7 mx-1 rounded-full border border-[#b8a879] text-[0.7rem] text-emerald-800">${ayah.numberInSurah}</span></button>`;
+  }).join('');
+  container.innerHTML = `<div class="text-center text-xs text-[#718276] mb-5">— ${pageData.number} —</div><div>${verses}</div>`;
+  const pageSelect = document.getElementById('quranPageSelect');
+  if (pageSelect) {
+    if (!pageSelect.options.length) pageSelect.innerHTML = Array.from({ length: 604 }, (_, index) => `<option value="${index + 1}">${index + 1}</option>`).join('');
+    pageSelect.value = String(pageData.number);
+  }
+  highlightQuranAyah(false);
+}
+
+function updateQuranPlayer(track) {
+  const player = document.getElementById('quranMiniPlayer');
+  const title = document.getElementById('quranPlayerTitle');
+  const status = document.getElementById('quranPlayerStatus');
+  if (player) player.classList.toggle('hidden', !quranPlayerVisible);
+  const surah = track?.surahName || quranPageData?.ayahs?.find(ayah => ayah.number === track?.number)?.surah?.name;
+  const reciter = quranAudioEditions.find(edition => edition.identifier === quranAudioEdition)?.name || 'تلاوة القرآن الكريم';
+  if (title) title.textContent = surah ? `سورة ${surah}` : 'تلاوة القرآن الكريم';
+  if (status) status.textContent = track ? `${reciter} · الآية ${track.numberInSurah}` : 'اختر آية لبدء الاستماع';
+  highlightQuranAyah(false);
+  updateQuranPlayButton();
+}
+
+function updateQuranPlayButton() {
+  const button = document.getElementById('quranPlayPauseBtn');
+  const audio = document.getElementById('quranAudio');
+  if (!button) return;
+  const playing = Boolean(audio && !audio.paused);
+  button.innerHTML = `<i data-lucide="${playing ? 'pause' : 'play'}" class="w-4 h-4"></i>`;
+  button.setAttribute('aria-label', playing ? 'إيقاف مؤقت' : 'استئناف التلاوة');
+  button.title = playing ? 'إيقاف مؤقت' : 'استئناف التلاوة';
+  if (window.lucide) lucide.createIcons({ root: button });
+}
+
+function closeQuranPlayer() {
+  quranPlayerVisible = false;
+  document.getElementById('quranMiniPlayer')?.classList.add('hidden');
+}
+
+function toggleQuranPlayback() {
+  const audio = document.getElementById('quranAudio');
+  if (!audio) return;
+  if (!audio.paused) { audio.pause(); return; }
+  if (!audio.src && quranAudioTracks[quranAudioIndex]) audio.src = quranAudioTracks[quranAudioIndex].url;
+  if (!audio.src) { toast('اضغط على آية لبدء التلاوة.', 'info'); return; }
+  quranPlayerVisible = true;
+  updateQuranPlayer(quranAudioTracks[quranAudioIndex]);
+  audio.play().catch(quranAudioError);
+}
+
+function highlightQuranAyah(scrollIntoView = false) {
+  document.querySelectorAll('.mushaf-ayah.active').forEach(element => {
+    element.classList.remove('active');
+    element.setAttribute('aria-current', 'false');
+  });
+  if (quranPlayingAyahNumber === null) return;
+  const ayah = document.getElementById(`quran-ayah-${quranPlayingAyahNumber}`);
+  if (ayah) {
+    ayah.classList.add('active');
+    ayah.setAttribute('aria-current', 'true');
+    if (scrollIntoView) ayah.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+}
+
+async function loadQuranEditions() {
+  if (quranEditionsLoaded) return;
+  quranEditionsLoaded = true;
+  try {
+    const response = await fetch('https://api.alquran.cloud/v1/edition/format/audio');
+    if (!response.ok) throw new Error('تعذر تحميل قائمة القراء');
+    const result = await response.json();
+    const editions = Array.isArray(result.data) ? result.data : [];
+    const names = {
+      'ar.minshawi': 'الشيخ محمد صديق المنشاوي',
+      'ar.muhammad_ali_al_banna': 'الشيخ محمد علي البنا',
+      'ar.mustafa_ismail': 'الشيخ مصطفى إسماعيل',
+      'ar.abdulbasitmurattal': 'الشيخ عبد الباسط عبد الصمد',
+      'ar.abdulsamad': 'الشيخ عبد الباسط عبد الصمد',
+      'ar.husary': 'الشيخ محمود خليل الحصري',
+      'ar.muhammadayyoub': 'الشيخ محمد أيوب',
+      'ar.muhammadjibreel': 'الشيخ محمد جبريل',
+      'ar.shaatree': 'الشيخ أبو بكر الشاطري',
+      'ar.mahermuaiqly': 'الشيخ ماهر المعيقلي',
+      'ar.hudhaify': 'الشيخ علي الحذيفي',
+      'ar.ghamadi': 'الشيخ سعد الغامدي',
+      'ar.ahmedajamy': 'الشيخ أحمد العجمي',
+      'ar.sudais': 'الشيخ عبد الرحمن السديس',
+      'ar.tablawy': 'الشيخ محمد محمود الطبلاوي'
+    };
+    quranAudioEditions = editions
+      .filter(edition => edition.identifier?.startsWith('ar.'))
+      .map(edition => ({
+        identifier: edition.identifier,
+        name: names[edition.identifier] || edition.name || edition.englishName || edition.identifier
+      }));
+    if (!quranAudioEditions.some(edition => edition.identifier === 'ar.minshawi')) {
+      quranAudioEditions.unshift({ identifier: 'ar.minshawi', name: names['ar.minshawi'] });
+    }
+    if (!quranAudioEditions.some(edition => edition.identifier === quranAudioEdition)) quranAudioEdition = quranAudioEditions[0].identifier;
+  } catch (error) {
+    quranAudioEditions = [{ identifier: 'ar.minshawi', name: 'الشيخ محمد صديق المنشاوي' }];
+  }
+  const select = document.getElementById('quranReciterSelect');
+  if (select) {
+    select.innerHTML = quranAudioEditions.map(edition => `<option value="${escapeHtml(edition.identifier)}">${escapeHtml(edition.name)}</option>`).join('');
+    select.value = quranAudioEdition;
+  }
+  renderQuranReciterCards();
+}
+
+function renderQuranReciterCards() {
+  const container = document.getElementById('quranReciterCards');
+  if (!container) return;
+  if (!quranAudioEditions.length) {
+    container.innerHTML = '<p class="sm:col-span-2 lg:col-span-3 text-sm text-slate-500 py-3">تعذر تحميل قائمة القراء. يمكنك استخدام القائمة أعلى المصحف.</p>';
+    return;
+  }
+  container.innerHTML = quranAudioEditions.map(edition => {
+    const selected = edition.identifier === quranAudioEdition;
+    return `<button type="button" onclick="changeQuranReciter('${escapeHtml(edition.identifier)}')" aria-pressed="${selected}" class="flex items-center gap-3 text-start p-3 rounded-xl border ${selected ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 ring-1 ring-emerald-500' : 'border-slate-200 dark:border-slate-700 hover:border-emerald-300 dark:hover:border-emerald-800'} transition-colors">
+      <span class="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0"><i data-lucide="mic-2" class="w-5 h-5"></i></span>
+      <span class="min-w-0 flex-1"><span class="block text-sm font-bold truncate">${escapeHtml(edition.name)}</span><span class="block text-xs text-slate-500 mt-0.5">${selected ? 'القارئ المحدد' : 'اضغط لاختيار القارئ'}</span></span>
+      ${selected ? '<i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-600 shrink-0"></i>' : ''}
+    </button>`;
+  }).join('');
+  if (window.lucide) lucide.createIcons({ root: container });
+}
+
+function changeQuranReciter(edition) {
+  if (!quranAudioEditions.some(item => item.identifier === edition)) return;
+  const audio = document.getElementById('quranAudio');
+  const wasPlaying = Boolean(audio && !audio.paused);
+  const ayahToResume = quranPlayingAyahNumber;
+  quranAudioEdition = edition;
+  const select = document.getElementById('quranReciterSelect');
+  if (select) select.value = edition;
+  renderQuranReciterCards();
+  if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load(); }
+  loadQuranPage(quranPageNumber).then(() => {
+    if (wasPlaying && ayahToResume !== null) playQuranAyah(ayahToResume);
+  });
 }
 
 async function loadQuranSurah() {
@@ -2581,19 +2855,20 @@ async function loadQuranSurah() {
   const status = document.getElementById('quranStatus');
   const versesContainer = document.getElementById('quranVerses');
   if (!status || !versesContainer) return;
-  status.textContent = 'جارٍ تحميل السورة...';
-  versesContainer.innerHTML = '';
+  const audio = document.getElementById('quranAudio');
+  if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load(); }
+  quranPlayingAyahNumber = null;
   quranAudioTracks = [];
   quranAudioIndex = 0;
-  const audio = document.getElementById('quranAudio');
-  if (audio) {
-    audio.pause();
-    audio.removeAttribute('src');
-    audio.load();
-  }
+  quranPageData = null;
+  quranLoadedData = null;
+  status.textContent = 'جارٍ تحميل السورة...';
+  versesContainer.innerHTML = '<div class="py-16 text-center text-slate-500">جارٍ تحميل صفحات المصحف والتلاوة...</div>';
 
   try {
-    if (quranSurahList.length === 0) {
+    await loadQuranEditions();
+    if (requestId !== quranRequestId) return;
+    if (!quranSurahList.length) {
       const listResponse = await fetch('https://api.alquran.cloud/v1/surah');
       if (!listResponse.ok) throw new Error('تعذر تحميل قائمة السور');
       const listResult = await listResponse.json();
@@ -2601,69 +2876,158 @@ async function loadQuranSurah() {
       quranSurahList = listResult.data;
     }
     if (requestId !== quranRequestId) return;
-
     const select = document.getElementById('quranSurahSelect');
-    if (select) {
-      select.innerHTML = quranSurahList.map(surah =>
-        `<option value="${surah.number}" ${surah.number === selectedQuranSurah ? 'selected' : ''}>${surah.number}. ${escapeHtml(surah.name)} — ${escapeHtml(surah.englishName)}</option>`
-      ).join('');
-    }
+    if (select) select.innerHTML = quranSurahList.map(surah =>
+      `<option value="${surah.number}" ${surah.number === selectedQuranSurah ? 'selected' : ''}>${surah.number}. ${escapeHtml(surah.name)} — ${escapeHtml(surah.englishName)}</option>`
+    ).join('');
 
     const response = await fetch(`https://api.alquran.cloud/v1/surah/${selectedQuranSurah}/quran-uthmani`);
     if (!response.ok) throw new Error('تعذر تحميل السورة');
     const result = await response.json();
     if (requestId !== quranRequestId) return;
-    if (result.code !== 200 || !result.data?.ayahs) throw new Error('تعذر تحميل السورة');
-
-    const surah = result.data;
-    status.textContent = `${surah.name} • ${surah.ayahs.length} آية`;
-    versesContainer.innerHTML = surah.ayahs.map(ayah => `
-      <p class="text-xl md:text-2xl leading-[2.2] text-center border-b border-slate-100 dark:border-slate-800 pb-4 last:border-0">
-        ${escapeHtml(ayah.text)}
-        <span class="inline-flex align-middle items-center justify-center w-8 h-8 mx-1 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-xs font-bold" aria-label="الآية ${ayah.numberInSurah}">${ayah.numberInSurah}</span>
-      </p>`).join('');
-
-    try {
-      const audioResponse = await fetch(`https://api.alquran.cloud/v1/surah/${selectedQuranSurah}/ar.minshawi`);
-      if (!audioResponse.ok) throw new Error('تعذر تحميل التلاوة');
-      const audioResult = await audioResponse.json();
-      if (requestId !== quranRequestId) return;
-      const audioAyahs = audioResult.data?.ayahs;
-      if (audioResult.code !== 200 || !Array.isArray(audioAyahs) || !audioAyahs.length) throw new Error('التلاوة غير متاحة');
-      quranAudioTracks = audioAyahs.map(ayah => ayah.audio).filter(Boolean);
-      if (!audio || !quranAudioTracks.length) throw new Error('التلاوة غير متاحة');
-      audio.src = quranAudioTracks[0];
-      audio.load();
-      status.textContent = `${surah.name} • ${surah.ayahs.length} آية • تلاوة المنشاوي جاهزة`;
-    } catch (audioError) {
-      if (requestId !== quranRequestId) return;
-      status.textContent = `${surah.name} • تم تحميل الآيات، لكن تعذر تحميل التلاوة. تحقق من اتصال الإنترنت ثم أعد اختيار السورة.`;
-      console.error('Quran audio load error:', audioError);
-    }
+    if (result.code !== 200 || !result.data?.ayahs?.length) throw new Error('تعذر تحميل السورة');
+    quranLoadedData = result.data;
+    const firstPage = Number(result.data.ayahs[0].page) || 1;
+    await loadQuranPage(firstPage, { requestId });
   } catch (error) {
     if (requestId !== quranRequestId) return;
-    status.textContent = 'لم نتمكن من تحميل القرآن. تحقق من اتصال الإنترنت ثم حاول مرة أخرى.';
-    versesContainer.innerHTML = '<button type="button" onclick="loadQuranSurah()" class="mx-auto block px-5 py-3 gradient-bg text-white rounded-xl">إعادة المحاولة</button>';
+    status.textContent = 'تعذر تحميل المصحف. تحقق من الاتصال بالإنترنت ثم حاول مجددًا.';
+    versesContainer.innerHTML = '<button type="button" onclick="loadQuranSurah()" class="mx-auto block px-5 py-3 bg-emerald-700 text-white rounded-xl">إعادة المحاولة</button>';
     console.error('Quran load error:', error);
   }
 }
 
-function playNextQuranAyah() {
+async function loadQuranPage(pageNumber, options = {}) {
+  const page = Math.min(604, Math.max(1, Number(pageNumber) || 1));
+  const requestId = options.requestId ?? ++quranRequestId;
+  const status = document.getElementById('quranStatus');
+  const versesContainer = document.getElementById('quranVerses');
+  if (!status || !versesContainer) return;
+  quranPageNumber = page;
+  status.textContent = `جارٍ تحميل الصفحة ${page}...`;
+  versesContainer.innerHTML = '<div class="py-16 text-center text-slate-500">جارٍ تحميل الصفحة...</div>';
+  try {
+    const [textResponse, audioResponse] = await Promise.all([
+      fetch(`https://api.alquran.cloud/v1/page/${page}/quran-uthmani`),
+      fetch(`https://api.alquran.cloud/v1/page/${page}/${encodeURIComponent(quranAudioEdition)}`)
+    ]);
+    if (!textResponse.ok) throw new Error('تعذر تحميل الصفحة');
+    const textResult = await textResponse.json();
+    const audioResult = audioResponse.ok ? await audioResponse.json() : null;
+    if (requestId !== quranRequestId) return;
+    if (textResult.code !== 200 || !Array.isArray(textResult.data?.ayahs)) throw new Error('بيانات الصفحة غير متاحة');
+    quranPageData = textResult.data;
+    quranAudioTracks = audioResult?.code === 200 && Array.isArray(audioResult.data?.ayahs)
+      ? audioResult.data.ayahs.map(ayah => ({
+          number: ayah.number,
+          numberInSurah: ayah.numberInSurah,
+          surahName: ayah.surah?.name || '',
+          url: ayah.audio
+        })).filter(track => track.url)
+      : [];
+    quranAudioIndex = Math.max(0, quranAudioTracks.findIndex(track => track.number === quranPlayingAyahNumber));
+    renderQuranVerses(quranPageData);
+    const firstAyahSurah = quranPageData.ayahs[0]?.surah?.number;
+    if (firstAyahSurah) selectedQuranSurah = firstAyahSurah;
+    const surahSelect = document.getElementById('quranSurahSelect');
+    if (surahSelect && quranSurahList.length) surahSelect.value = String(selectedQuranSurah);
+    status.textContent = quranAudioTracks.length
+      ? `${quranPageData.ayahs[0]?.surah?.name || 'القرآن الكريم'} · صفحة ${page}`
+      : `${quranPageData.ayahs[0]?.surah?.name || 'القرآن الكريم'} · تعذر تحميل تلاوة هذا القارئ`;
+    if (quranPlayerVisible && quranPlayingAyahNumber !== null) updateQuranPlayer(quranAudioTracks[quranAudioIndex]);
+  } catch (error) {
+    if (requestId !== quranRequestId) return;
+    status.textContent = 'تعذر تحميل الصفحة. تحقق من الاتصال بالإنترنت ثم حاول مجددًا.';
+    versesContainer.innerHTML = '<button type="button" onclick="loadQuranPage(quranPageNumber)" class="mx-auto block px-5 py-3 bg-emerald-700 text-white rounded-xl">إعادة المحاولة</button>';
+    console.error('Quran page load error:', error);
+  }
+}
+
+function playQuranAyah(globalAyahNumber) {
   const audio = document.getElementById('quranAudio');
-  if (!audio || !quranAudioTracks.length) return;
-  quranAudioIndex++;
-  if (quranAudioIndex >= quranAudioTracks.length) {
-    const status = document.getElementById('quranStatus');
-    if (status) status.textContent = 'انتهت تلاوة السورة.';
+  const index = quranAudioTracks.findIndex(track => track.number === globalAyahNumber);
+  if (!audio || index < 0) {
+    toast('تعذر تجهيز تلاوة الآية. تحقق من اتصال الإنترنت.', 'warning');
     return;
   }
-  audio.src = quranAudioTracks[quranAudioIndex];
+  quranAudioIndex = index;
+  quranPlayingAyahNumber = globalAyahNumber;
+  quranPlayerVisible = true;
+  audio.src = quranAudioTracks[index].url;
+  audio.load();
+  updateQuranPlayer(quranAudioTracks[index]);
+  highlightQuranAyah(true);
   audio.play().catch(quranAudioError);
+}
+
+function playNextQuranAyah(manual = false) {
+  const audio = document.getElementById('quranAudio');
+  if (!audio || !quranAudioTracks.length) return;
+  const nextIndex = quranAudioIndex + 1;
+  if (nextIndex >= quranAudioTracks.length) {
+    if (quranPageNumber >= 604) {
+      const status = document.getElementById('quranPlayerStatus');
+      if (status) status.textContent = 'اكتملت تلاوة القرآن الكريم';
+      return;
+    }
+    const nextPage = quranPageNumber + 1;
+    loadQuranPage(nextPage, { autoplay: true }).then(() => {
+      if (quranAudioTracks.length) playQuranAyah(quranAudioTracks[0].number);
+    });
+    return;
+  }
+  quranAudioIndex = nextIndex;
+  quranPlayingAyahNumber = quranAudioTracks[nextIndex].number;
+  audio.src = quranAudioTracks[nextIndex].url;
+  audio.load();
+  updateQuranPlayer(quranAudioTracks[nextIndex]);
+  highlightQuranAyah(currentView === 'quran');
+  audio.play().catch(quranAudioError);
+}
+
+function playPreviousQuranAyah() {
+  if (!quranAudioTracks.length) return;
+  if (quranAudioIndex <= 0) {
+    if (quranPageNumber <= 1) { playQuranAyah(quranAudioTracks[0].number); return; }
+    loadQuranPage(quranPageNumber - 1).then(() => {
+      if (quranAudioTracks.length) playQuranAyah(quranAudioTracks[quranAudioTracks.length - 1].number);
+    });
+    return;
+  }
+  quranAudioIndex -= 1;
+  quranPlayingAyahNumber = quranAudioTracks[quranAudioIndex].number;
+  const audio = document.getElementById('quranAudio');
+  audio.src = quranAudioTracks[quranAudioIndex].url;
+  audio.load();
+  updateQuranPlayer(quranAudioTracks[quranAudioIndex]);
+  highlightQuranAyah(currentView === 'quran');
+  audio.play().catch(quranAudioError);
+}
+
+function changeQuranPage(direction) {
+  const page = Math.min(604, Math.max(1, quranPageNumber + direction));
+  if (page === quranPageNumber) return;
+  const audio = document.getElementById('quranAudio');
+  if (audio && !audio.paused) audio.pause();
+  quranPlayingAyahNumber = null;
+  loadQuranPage(page);
+}
+
+function goToQuranPage(page) {
+  const target = Math.min(604, Math.max(1, Number(page) || 1));
+  if (target === quranPageNumber) return;
+  const audio = document.getElementById('quranAudio');
+  if (audio && !audio.paused) audio.pause();
+  quranPlayingAyahNumber = null;
+  loadQuranPage(target);
 }
 
 function quranAudioError() {
   const status = document.getElementById('quranStatus');
-  if (status) status.textContent = 'تعذر تشغيل التلاوة. تحقق من اتصال الإنترنت ثم اضغط تشغيل مرة أخرى.';
+  if (status && currentView === 'quran') status.textContent = 'تعذر تشغيل التلاوة. تحقق من اتصال الإنترنت ثم حاول مرة أخرى.';
+  const playerStatus = document.getElementById('quranPlayerStatus');
+  if (playerStatus) playerStatus.textContent = 'تعذر تشغيل الصوت؛ تحقق من اتصال الإنترنت.';
+  toast('تعذر تشغيل التلاوة. تحقق من اتصال الإنترنت.', 'warning');
 }
 
 function changeQuranSurah(direction) {
@@ -2683,11 +3047,10 @@ function renderDashboard() {
   const todayStr = getTodayStr();
   const todayLessons = state.lessons.filter(l => l.start.startsWith(todayStr)).sort((a, b) => a.start.localeCompare(b.start));
   const todayTasks = state.tasks.filter(tk => tk.dueDate === todayStr);
-  const todaySessions = state.sessions.filter(s => s.date.startsWith(todayStr));
-  const todayMinutes = todaySessions.reduce((sum, s) => sum + s.duration, 0);
+  const todayMinutes = getSessionMinutesForDate(todayStr);
   const completedTasks = state.tasks.filter(tk => tk.completed).length;
-  const totalMinutes = state.sessions.reduce((sum, s) => sum + s.duration, 0);
-  const goalMinutes = state.user.dailyGoal * 60;
+  const totalMinutes = state.sessions.reduce((sum, s) => sum + (Number(s.duration) || 0), 0);
+  const goalMinutes = Math.max(1, Number(state.user.dailyGoal) || 3) * 60;
   const goalPercent = Math.min(100, Math.round((todayMinutes / goalMinutes) * 100));
   
   if (state.subjects.length === 0 && state.sessions.length === 0) {
@@ -2700,6 +3063,11 @@ function renderDashboard() {
             <h3 class="text-3xl font-bold mt-1">${state.user.name} 👋</h3>
             <p class="text-white/90 mt-2">${t('emptyDashboard')}</p>
           </div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800">
+          <div class="flex items-center justify-between mb-3"><h3 class="font-bold flex items-center gap-2"><i data-lucide="target" class="w-5 h-5 text-indigo-500"></i>${t('goalProgress')}</h3><span class="text-sm font-bold text-indigo-600 dark:text-indigo-400">${goalPercent}%</span></div>
+          <div class="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-4 mb-2 overflow-hidden"><div class="h-4 rounded-full gradient-bg transition-all duration-1000" style="width:${goalPercent}%"></div></div>
+          <div class="flex justify-between text-xs text-slate-500"><span>${todayMinutes} ${t('minutesStudied')}</span><span>${t('of')} ${goalMinutes} ${t('minutesStudied')}</span></div>
         </div>
         <div class="bg-white dark:bg-slate-900 rounded-2xl p-12 border border-slate-200 dark:border-slate-800 text-center">
           <div class="w-24 h-24 mx-auto empty-illustration rounded-3xl flex items-center justify-center mb-6 float">
@@ -2764,7 +3132,7 @@ function renderDashboard() {
             <div class="w-10 h-10 bg-indigo-100 dark:bg-indigo-950 rounded-xl flex items-center justify-center">
               <i data-lucide="clock" class="w-5 h-5 text-indigo-600 dark:text-indigo-400"></i>
             </div>
-            <span class="text-xs text-slate-500">${Math.floor(totalMinutes/60)}${t('hours')} ${t('total')}</span>
+            <span class="text-xs text-slate-500">${formatStudyDuration(totalMinutes)} ${t('total')}</span>
           </div>
           <p class="text-2xl font-bold">${Math.floor(todayMinutes/60)}:${String(todayMinutes%60).padStart(2,'0')}</p>
           <p class="text-sm text-slate-500 mt-1">${t('minutesStudied')}</p>
@@ -2882,8 +3250,8 @@ function initDashboardCharts() {
     const weekData = [];
     for (let i = 6; i >= 0; i--) {
       const d = new Date(); d.setDate(d.getDate() - i);
-      const dateStr = d.toISOString().split('T')[0];
-      const mins = state.sessions.filter(s => s.date.startsWith(dateStr)).reduce((sum, s) => sum + s.duration, 0);
+      const dateStr = getLocalDateStr(d);
+      const mins = getSessionMinutesForDate(dateStr);
       weekData.push({
         day: d.toLocaleDateString(state.user.language === 'ar' ? 'ar-EG' : 'en-US', { weekday: 'short' }),
         mins
@@ -2991,7 +3359,7 @@ function renderAnalytics() {
       <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div class="bg-gradient-to-br from-indigo-500 to-purple-600 text-white rounded-2xl p-5 shadow-lg">
           <i data-lucide="clock" class="w-6 h-6 mb-2 opacity-80"></i>
-          <p class="text-3xl font-bold">${Math.floor(totalMinutes/60)}${t('hours')}</p>
+          <p class="text-3xl font-bold">${formatStudyDuration(totalMinutes)}</p>
           <p class="text-sm opacity-90">${t('totalStudyTime')}</p>
         </div>
         <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800">
@@ -3048,8 +3416,8 @@ function initAnalyticsCharts() {
   const weekData = [];
   for (let i = 6; i >= 0; i--) {
     const d = new Date(); d.setDate(d.getDate() - i);
-    const dateStr = d.toISOString().split('T')[0];
-    const mins = state.sessions.filter(s => s.date.startsWith(dateStr)).reduce((sum, s) => sum + s.duration, 0);
+    const dateStr = getLocalDateStr(d);
+    const mins = getSessionMinutesForDate(dateStr);
     weekData.push({
       day: d.toLocaleDateString(state.user.language === 'ar' ? 'ar-EG' : 'en-US', { weekday: 'short' }),
       mins
@@ -3116,8 +3484,8 @@ function initAnalyticsCharts() {
   const trendData = [];
   for (let i = 29; i >= 0; i--) {
     const d = new Date(); d.setDate(d.getDate() - i);
-    const dateStr = d.toISOString().split('T')[0];
-    const mins = state.sessions.filter(s => s.date.startsWith(dateStr)).reduce((sum, s) => sum + s.duration, 0);
+    const dateStr = getLocalDateStr(d);
+    const mins = getSessionMinutesForDate(dateStr);
     trendData.push({
       date: d.toLocaleDateString(state.user.language === 'ar' ? 'ar-EG' : 'en-US', { day: 'numeric', month: 'short' }),
       mins
@@ -4414,7 +4782,6 @@ if (hasData && state.user.onboarded) {
 }
 
 console.log('🚀 StudyFlow Pro v4 - AI Ready!');
-console.log('el abd ela allah')
 </script>
 </body>
-</html>
+</html>>
