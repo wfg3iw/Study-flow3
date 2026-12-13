@@ -202,6 +202,77 @@ tailwind.config = {
   .mushaf-ayah { border-radius: 8px; padding: 1px 2px; transition: background-color 0.2s, color 0.2s; }
   .mushaf-ayah:hover { background: rgba(16, 185, 129, 0.11); }
   .mushaf-ayah.active { background: rgba(16, 185, 129, 0.22); color: #075c41; box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.13); }
+
+  /* Consistent, polished surfaces and accessible interaction states */
+  :root {
+    color-scheme: light;
+    --app-accent: #6366f1;
+    --app-radius: 1.15rem;
+  }
+  .dark { color-scheme: dark; }
+  body {
+    background-image: radial-gradient(ellipse at 5% 0%, rgba(99, 102, 241, 0.045), transparent 34%),
+      radial-gradient(ellipse at 100% 100%, rgba(168, 85, 247, 0.035), transparent 32%);
+  }
+  #app { min-height: 100dvh; }
+  #sidebar { box-shadow: 0 0 32px rgba(15, 23, 42, 0.035); }
+  .dark #sidebar { box-shadow: 0 0 32px rgba(0, 0, 0, 0.18); }
+  #sidebar nav { padding-inline: 0.9rem; }
+  .nav-item { min-height: 2.8rem; }
+  .nav-item:not(.active):hover { transform: translateX(-2px); }
+  html[dir="ltr"] .nav-item:not(.active):hover { transform: translateX(2px); }
+  header { min-height: 4.75rem; box-shadow: 0 4px 18px rgba(15, 23, 42, 0.025); }
+  #content { scroll-padding-top: 1.5rem; }
+  #content > .animate-fade-in { width: 100%; }
+  #content [class~="rounded-2xl"][class~="border"] {
+    border-color: rgba(148, 163, 184, 0.24);
+  }
+  .dark #content [class~="rounded-2xl"][class~="border"] {
+    border-color: rgba(71, 85, 105, 0.48);
+  }
+  #content .card-hover,
+  #content article,
+  #content .mushaf-page {
+    border-radius: var(--app-radius);
+  }
+  #content .card-hover:hover,
+  #content article:hover {
+    box-shadow: 0 16px 36px -20px rgba(79, 70, 229, 0.34);
+  }
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  textarea, select {
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+  }
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,
+  textarea:focus, select:focus {
+    outline: none;
+    border-color: rgba(99, 102, 241, 0.7);
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.13);
+  }
+  button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
+    outline: 3px solid rgba(99, 102, 241, 0.58);
+    outline-offset: 3px;
+  }
+  button:disabled { cursor: not-allowed; }
+  #toasts > div { box-shadow: 0 12px 32px rgba(15, 23, 42, 0.2); }
+  #modalContent { border: 1px solid rgba(148, 163, 184, 0.2); }
+  footer { background: rgba(255, 255, 255, 0.55); }
+  .dark footer { background: rgba(15, 23, 42, 0.45); }
+  @media (max-width: 640px) {
+    #content { padding: 1rem; }
+    header { padding-inline: 1rem; }
+    #viewTitle { font-size: 1.25rem; }
+    footer { font-size: 0.65rem; }
+    .flashcard-container { height: 18rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      scroll-behavior: auto !important;
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
 </style>
 </head>
 
@@ -292,6 +363,9 @@ tailwind.config = {
       <button onclick="switchView('subjects')" data-view="subjects" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all">
         <i data-lucide="book-open" class="w-5 h-5"></i><span data-i18n="subjects">المواد</span>
       </button>
+      <button onclick="switchView('files')" data-view="files" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all">
+        <i data-lucide="folder-open" class="w-5 h-5"></i><span data-i18n="fileLibrary">ملفاتي</span>
+      </button>
       <button onclick="switchView('settings')" data-view="settings" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all">
         <i data-lucide="settings" class="w-5 h-5"></i><span data-i18n="settings">الإعدادات</span>
       </button>
@@ -347,6 +421,15 @@ tailwind.config = {
   </main>
 </div>
 
+<div id="timerMiniWidget" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[min(24rem,calc(100vw-1rem))] bg-white/95 dark:bg-slate-900/95 glass border border-indigo-200 dark:border-indigo-900 rounded-2xl p-3 shadow-2xl" role="status" aria-live="polite">
+  <div class="flex items-center gap-3">
+    <div class="w-10 h-10 rounded-xl gradient-bg text-white flex items-center justify-center shrink-0"><i data-lucide="timer" class="w-5 h-5"></i></div>
+    <div class="min-w-0 flex-1"><p id="timerMiniLabel" class="text-xs text-slate-500 truncate">جلسة دراسة</p><p id="timerMiniDisplay" class="text-xl font-bold tabular-nums">25:00</p></div>
+    <button type="button" onclick="switchView('timer')" class="px-3 py-2 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 text-xs font-bold">فتح المؤقت</button>
+    <button id="timerMiniToggle" type="button" onclick="toggleTimer()" aria-label="إيقاف المؤقت مؤقتًا" title="إيقاف مؤقت" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center"><i data-lucide="pause" class="w-4 h-4"></i></button>
+  </div>
+</div>
+
 <div id="quranMiniPlayer" class="hidden fixed bottom-3 inset-x-3 sm:inset-x-auto sm:end-4 sm:bottom-4 sm:w-[min(22rem,calc(100vw-2rem))] z-40 bg-white/95 dark:bg-slate-900/95 glass border border-emerald-200 dark:border-emerald-900 rounded-2xl px-3 py-2.5 shadow-xl">
   <div class="flex items-center gap-2.5">
     <div class="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0"><i data-lucide="book-open" class="w-4 h-4"></i></div>
@@ -376,7 +459,7 @@ const STORAGE_KEY = 'studyflow_pro_v4';
 
 let state = {
   user: { name: '', level: 1, xp: 0, streak: 0, lastActiveDate: null, language: 'ar', theme: 'light', dailyGoal: 3, onboarded: false, createdAt: null },
-  subjects: [], sessions: [], lessons: [], tasks: [], flashcards: [], notes: [], badges: [], activeDays: [],
+  subjects: [], sessions: [], lessons: [], tasks: [], flashcards: [], files: [], notes: [], badges: [], activeDays: [],
   aiMessages: [],
   audioLabels: { lessons: '', timer: '' },
   aiMemory: {
@@ -389,10 +472,14 @@ let state = {
 
 let currentView = 'dashboard';
 let timerInterval = null;
-let timerState = { running: false, seconds: 25 * 60, mode: 'pomodoro', subjectId: null, sound: 'none' };
+const TIMER_STORAGE_KEY = 'studyflow_timer_v1';
+const BASE_DOCUMENT_TITLE = document.title;
+let timerState = { running: false, seconds: 25 * 60, mode: 'pomodoro', subjectId: null, sound: 'none', endAt: null };
 let onbLang = 'ar';
 let currentCardIndex = 0;
 let cardFlipped = false;
+let studyFileFilter = 'all';
+let activeStudyFileUrl = null;
 let chartInstances = {};
 let selectedQuranSurah = 1;
 let quranSurahList = [];
@@ -415,7 +502,7 @@ const translations = {
   ar: {
     tagline: 'مخطط الدراسة الذكي', dashboard: 'لوحة التحكم', timer: 'مؤقت الدراسة',
     schedule: 'الجدول الدراسي', tasks: 'المهام', analytics: 'التحليلات',
-    flashcards: 'البطاقات', quran: 'القرآن الكريم', translator: 'المترجم', ai: 'مساعد ذكي', subjects: 'المواد', settings: 'الإعدادات',
+    flashcards: 'البطاقات', quran: 'القرآن الكريم', translator: 'المترجم', ai: 'مساعد ذكي', subjects: 'المواد', fileLibrary: 'ملفاتي', settings: 'الإعدادات',
     level: 'المستوى', xp: 'نقطة', welcomeBack: 'مرحباً بعودتك!',
     todayOverview: 'نظرة على يومك', studyHours: 'ساعات الدراسة', completedTasks: 'مهام مكتملة',
     activeStreak: 'أيام متتالية', upcomingLessons: 'الدروس القادمة', noLessons: 'لا توجد دروس قادمة',
@@ -495,7 +582,7 @@ const translations = {
   en: {
     tagline: 'Smart Study Planner', dashboard: 'Dashboard', timer: 'Study Timer',
     schedule: 'Schedule', tasks: 'Tasks', analytics: 'Analytics',
-    flashcards: 'Flashcards', quran: 'The Holy Quran', translator: 'Translator', ai: 'AI Assistant', subjects: 'Subjects', settings: 'Settings',
+    flashcards: 'Flashcards', quran: 'The Holy Quran', translator: 'Translator', ai: 'AI Assistant', subjects: 'Subjects', fileLibrary: 'My Files', settings: 'Settings',
     level: 'Level', xp: 'XP', welcomeBack: 'Welcome back!',
     todayOverview: "Today's overview", studyHours: 'Study Hours', completedTasks: 'Tasks Done',
     activeStreak: 'Day Streak', upcomingLessons: 'Upcoming Lessons', noLessons: 'No upcoming lessons',
@@ -585,6 +672,27 @@ function save() {
   } catch (e) { console.error('Save error:', e); }
 }
 
+function createUniqueTaskId() {
+  let id;
+  do {
+    id = `t${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+  } while (state.tasks.some(task => String(task.id) === id));
+  return id;
+}
+
+function normalizeTaskIds() {
+  if (!Array.isArray(state.tasks)) state.tasks = [];
+  const seen = new Set();
+  state.tasks.forEach(task => {
+    let id = task.id == null ? '' : String(task.id);
+    if (!id || seen.has(id)) {
+      id = createUniqueTaskId();
+      task.id = id;
+    }
+    seen.add(id);
+  });
+}
+
 const AUDIO_DB_NAME = 'studyflow_audio_v1';
 
 function openAudioDB() {
@@ -634,7 +742,9 @@ function load() {
     try {
       const parsed = JSON.parse(data);
       state = { ...state, ...parsed };
+      normalizeTaskIds();
       if (!state.activeDays) state.activeDays = [];
+      if (!Array.isArray(state.files)) state.files = [];
       if (!state.aiMessages) state.aiMessages = [];
       // Older saved chats may contain action labels without their non-serializable callbacks.
       state.aiMessages = state.aiMessages.map(message => {
@@ -734,13 +844,21 @@ function toast(msg, type = 'success') {
   setTimeout(dismissToast, 3000);
 }
 
-function openModal(html) {
-  document.getElementById('modalContent').innerHTML = html;
+function openModal(html, wide = false) {
+  const content = document.getElementById('modalContent');
+  content.classList.toggle('max-w-5xl', wide);
+  content.classList.toggle('max-w-2xl', !wide);
+  content.innerHTML = html;
   document.getElementById('modal').classList.remove('hidden');
   setTimeout(() => lucide.createIcons(), 50);
 }
 
-function closeModal() { document.getElementById('modal').classList.add('hidden'); }
+function closeModal() {
+  document.getElementById('modal').classList.add('hidden');
+  if (activeStudyFileUrl) { URL.revokeObjectURL(activeStudyFileUrl); activeStudyFileUrl = null; }
+  const content = document.getElementById('modalContent');
+  if (content) { content.classList.remove('max-w-5xl'); content.classList.add('max-w-2xl'); }
+}
 
 function fireConfetti() {
   if (typeof confetti === 'function') {
@@ -830,6 +948,7 @@ function getSubjectStudyTotals() {
 }
 
 function render() {
+  normalizeTaskIds();
   destroyAllCharts();
   const content = document.getElementById('content');
   try {
@@ -844,6 +963,7 @@ function render() {
       case 'translator': content.innerHTML = renderTranslator(); setTimeout(initTranslator, 0); break;
       case 'ai': content.innerHTML = renderAI(); setTimeout(initAIView, 100); break;
       case 'subjects': content.innerHTML = renderSubjects(); break;
+      case 'files': content.innerHTML = renderFileLibrary(); break;
       case 'settings': content.innerHTML = renderSettings(); setTimeout(initSettingsListeners, 50); break;
     }
     lucide.createIcons();
@@ -1169,7 +1289,7 @@ class AIEngine {
             label: this.lang === 'ar' ? `إضافة مهمة: ${taskInfo.title}` : `Add task: ${taskInfo.title}`,
             action: () => {
               state.tasks.push({
-                id: 't' + Date.now(),
+                id: createUniqueTaskId(),
                 title: taskInfo.title,
                 subjectId: taskInfo.subjectId || (entities.subject?.id) || null,
                 dueDate: taskInfo.dueDate || getTodayStr(),
@@ -1882,7 +2002,7 @@ class AIEngine {
     const info = {
       title: null,
       subjectId: entities.subject?.id || null,
-      dueDate: entities.date ? entities.date.toISOString().split('T')[0] : getTodayStr(),
+      dueDate: entities.date ? getLocalDateStr(entities.date) : getTodayStr(),
       priority: entities.priority || 'medium'
     };
     
@@ -2683,15 +2803,6 @@ function renderQuran() {
           <button type="button" onclick="changeQuranPage(1)" class="px-4 py-2 rounded-lg hover:bg-emerald-50" aria-label="الصفحة التالية">التالي</button>
         </div>
       </section>
-      <section class="bg-white dark:bg-slate-900 rounded-2xl p-5 md:p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
-        <div class="flex items-start gap-3">
-          <div class="w-11 h-11 rounded-xl bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0"><i data-lucide="audio-lines" class="w-5 h-5"></i></div>
-          <div><h3 class="text-lg font-bold">مختارات التلاوات والقراء</h3><p class="text-sm text-slate-500 mt-1">اختر قارئًا لتغيير صوت التلاوة، ثم اضغط على أي آية في المصحف للاستماع منها. تُعرض القراءات الصوتية المتاحة من مصدر المصحف.</p></div>
-        </div>
-        <div id="quranReciterCards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3" aria-live="polite">
-          <p class="sm:col-span-2 lg:col-span-3 text-sm text-slate-500 py-3">جارٍ تحميل قائمة القراء...</p>
-        </div>
-      </section>
       <p class="text-xs text-center text-slate-500">نص المصحف والتلاوات الصوتية من خدمة AlQuran Cloud، ويلزم الاتصال بالإنترنت.</p>
     </div>`;
 }
@@ -2782,32 +2893,24 @@ async function loadQuranEditions() {
     const names = {
       'ar.minshawi': 'الشيخ محمد صديق المنشاوي',
       'ar.muhammad_ali_al_banna': 'الشيخ محمد علي البنا',
-      'ar.mustafa_ismail': 'الشيخ مصطفى إسماعيل',
-      'ar.abdulbasitmurattal': 'الشيخ عبد الباسط عبد الصمد',
-      'ar.abdulsamad': 'الشيخ عبد الباسط عبد الصمد',
       'ar.husary': 'الشيخ محمود خليل الحصري',
-      'ar.muhammadayyoub': 'الشيخ محمد أيوب',
-      'ar.muhammadjibreel': 'الشيخ محمد جبريل',
-      'ar.shaatree': 'الشيخ أبو بكر الشاطري',
-      'ar.mahermuaiqly': 'الشيخ ماهر المعيقلي',
-      'ar.hudhaify': 'الشيخ علي الحذيفي',
-      'ar.ghamadi': 'الشيخ سعد الغامدي',
-      'ar.ahmedajamy': 'الشيخ أحمد العجمي',
-      'ar.sudais': 'الشيخ عبد الرحمن السديس',
-      'ar.tablawy': 'الشيخ محمد محمود الطبلاوي'
+      'ar.abdulbasitmurattal': 'الشيخ عبد الباسط عبد الصمد',
+      'ar.abdulsamad': 'الشيخ عبد الباسط عبد الصمد'
     };
-    quranAudioEditions = editions
-      .filter(edition => edition.identifier?.startsWith('ar.'))
-      .map(edition => ({
-        identifier: edition.identifier,
-        name: names[edition.identifier] || edition.name || edition.englishName || edition.identifier
-      }));
-    if (!quranAudioEditions.some(edition => edition.identifier === 'ar.minshawi')) {
-      quranAudioEditions.unshift({ identifier: 'ar.minshawi', name: names['ar.minshawi'] });
-    }
-    if (!quranAudioEditions.some(edition => edition.identifier === quranAudioEdition)) quranAudioEdition = quranAudioEditions[0].identifier;
+    const allowedEditions = ['ar.muhammad_ali_al_banna', 'ar.husary', 'ar.minshawi', 'ar.abdulbasitmurattal'];
+    quranAudioEditions = allowedEditions.map(identifier => {
+      const edition = editions.find(item => item.identifier === identifier) ||
+        (identifier === 'ar.abdulbasitmurattal' ? editions.find(item => item.identifier === 'ar.abdulsamad') : null);
+      return { identifier: edition?.identifier || identifier, name: names[edition?.identifier || identifier] };
+    });
+    if (!quranAudioEditions.some(edition => edition.identifier === quranAudioEdition)) quranAudioEdition = 'ar.minshawi';
   } catch (error) {
-    quranAudioEditions = [{ identifier: 'ar.minshawi', name: 'الشيخ محمد صديق المنشاوي' }];
+    quranAudioEditions = [
+      { identifier: 'ar.muhammad_ali_al_banna', name: 'الشيخ محمد علي البنا' },
+      { identifier: 'ar.husary', name: 'الشيخ محمود خليل الحصري' },
+      { identifier: 'ar.minshawi', name: 'الشيخ محمد صديق المنشاوي' },
+      { identifier: 'ar.abdulbasitmurattal', name: 'الشيخ عبد الباسط عبد الصمد' }
+    ];
   }
   const select = document.getElementById('quranReciterSelect');
   if (select) {
@@ -2902,10 +3005,9 @@ async function loadQuranPage(pageNumber, options = {}) {
   const requestId = options.requestId ?? ++quranRequestId;
   const status = document.getElementById('quranStatus');
   const versesContainer = document.getElementById('quranVerses');
-  if (!status || !versesContainer) return;
   quranPageNumber = page;
-  status.textContent = `جارٍ تحميل الصفحة ${page}...`;
-  versesContainer.innerHTML = '<div class="py-16 text-center text-slate-500">جارٍ تحميل الصفحة...</div>';
+  if (status) status.textContent = `جارٍ تحميل الصفحة ${page}...`;
+  if (versesContainer) versesContainer.innerHTML = '<div class="py-16 text-center text-slate-500">جارٍ تحميل الصفحة...</div>';
   try {
     const [textResponse, audioResponse] = await Promise.all([
       fetch(`https://api.alquran.cloud/v1/page/${page}/quran-uthmani`),
@@ -2931,14 +3033,14 @@ async function loadQuranPage(pageNumber, options = {}) {
     if (firstAyahSurah) selectedQuranSurah = firstAyahSurah;
     const surahSelect = document.getElementById('quranSurahSelect');
     if (surahSelect && quranSurahList.length) surahSelect.value = String(selectedQuranSurah);
-    status.textContent = quranAudioTracks.length
+    if (status) status.textContent = quranAudioTracks.length
       ? `${quranPageData.ayahs[0]?.surah?.name || 'القرآن الكريم'} · صفحة ${page}`
       : `${quranPageData.ayahs[0]?.surah?.name || 'القرآن الكريم'} · تعذر تحميل تلاوة هذا القارئ`;
     if (quranPlayerVisible && quranPlayingAyahNumber !== null) updateQuranPlayer(quranAudioTracks[quranAudioIndex]);
   } catch (error) {
     if (requestId !== quranRequestId) return;
-    status.textContent = 'تعذر تحميل الصفحة. تحقق من الاتصال بالإنترنت ثم حاول مجددًا.';
-    versesContainer.innerHTML = '<button type="button" onclick="loadQuranPage(quranPageNumber)" class="mx-auto block px-5 py-3 bg-emerald-700 text-white rounded-xl">إعادة المحاولة</button>';
+    if (status) status.textContent = 'تعذر تحميل الصفحة. تحقق من الاتصال بالإنترنت ثم حاول مجددًا.';
+    if (versesContainer) versesContainer.innerHTML = '<button type="button" onclick="loadQuranPage(quranPageNumber)" class="mx-auto block px-5 py-3 bg-emerald-700 text-white rounded-xl">إعادة المحاولة</button>';
     console.error('Quran page load error:', error);
   }
 }
@@ -3046,14 +3148,14 @@ function renderDashboard() {
   const greeting = hour < 12 ? t('goodMorning') : hour < 18 ? t('goodAfternoon') : t('goodEvening');
   const todayStr = getTodayStr();
   const todayLessons = state.lessons.filter(l => l.start.startsWith(todayStr)).sort((a, b) => a.start.localeCompare(b.start));
-  const todayTasks = state.tasks.filter(tk => tk.dueDate === todayStr);
+  const todayTasks = orderTasks(state.tasks.filter(task => task.dueDate <= todayStr && (!task.completed || task.dueDate === todayStr)));
   const todayMinutes = getSessionMinutesForDate(todayStr);
   const completedTasks = state.tasks.filter(tk => tk.completed).length;
   const totalMinutes = state.sessions.reduce((sum, s) => sum + (Number(s.duration) || 0), 0);
   const goalMinutes = Math.max(1, Number(state.user.dailyGoal) || 3) * 60;
   const goalPercent = Math.min(100, Math.round((todayMinutes / goalMinutes) * 100));
   
-  if (state.subjects.length === 0 && state.sessions.length === 0) {
+  if (state.subjects.length === 0 && state.sessions.length === 0 && todayTasks.length === 0) {
     return `
       <div class="animate-fade-in space-y-6">
         <div class="gradient-bg rounded-2xl p-6 text-white shadow-xl relative overflow-hidden">
@@ -3224,12 +3326,12 @@ function renderDashboard() {
             const subj = state.subjects.find(s => s.id === tk.subjectId);
             return `
               <div class="flex items-center gap-3 p-3 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800">
-                <button onclick="toggleTask('${tk.id}')" class="w-5 h-5 rounded-md border-2 flex items-center justify-center ${tk.completed ? 'bg-green-500 border-green-500' : 'border-slate-300'}">
+                <button type="button" onclick="toggleTask(this)" data-task-index="${state.tasks.indexOf(tk)}" aria-pressed="${Boolean(tk.completed)}" aria-label="${tk.completed ? (state.user.language === 'ar' ? 'إلغاء إكمال' : 'Mark incomplete') : (state.user.language === 'ar' ? 'إكمال المهمة' : 'Mark complete')}: ${escapeHtml(tk.title)}" class="w-5 h-5 rounded-md border-2 flex items-center justify-center ${tk.completed ? 'bg-green-500 border-green-500' : 'border-slate-300'}">
                   ${tk.completed ? '<i data-lucide="check" class="w-3 h-3 text-white"></i>' : ''}
                 </button>
                 <div class="flex-1 ${tk.completed ? 'line-through text-slate-400' : ''}">
-                  <p class="font-medium text-sm">${tk.title}</p>
-                  <p class="text-xs text-slate-500">${subj?.name || ''}</p>
+                  <p class="font-medium text-sm ${tk.completed ? 'line-through text-slate-400' : ''}">${escapeHtml(tk.title)}</p>
+                  <p class="text-xs text-slate-500">${escapeHtml(subj?.name || '')}</p>
                 </div>
               </div>`;
           }).join('')}
@@ -3319,18 +3421,31 @@ function initDashboardCharts() {
   }
 }
 
-function toggleTask(id) {
-  const task = state.tasks.find(t => t.id === id);
-  if (task) {
-    task.completed = !task.completed;
-    if (task.completed) { 
-      addXP(20); 
-      toast('+20 XP', 'success'); 
-      trackDailyUsage();
-      fireConfetti();
-    }
-    save(); render();
+function orderTasks(tasks) {
+  const originalOrder = new Map(state.tasks.map((task, index) => [task, index]));
+  return tasks.slice().sort((a, b) => {
+    if (Boolean(a.completed) !== Boolean(b.completed)) return a.completed ? 1 : -1;
+    const dateOrder = String(a.dueDate || '').localeCompare(String(b.dueDate || ''));
+    return dateOrder || (originalOrder.get(a) ?? 0) - (originalOrder.get(b) ?? 0);
+  });
+}
+
+function toggleTask(button) {
+  const index = Number(button?.dataset?.taskIndex);
+  if (!Number.isInteger(index) || index < 0 || index >= state.tasks.length) return;
+  const task = state.tasks[index];
+  if (!task) return;
+
+  task.completed = !Boolean(task.completed);
+  if (task.completed) {
+    addXP(20);
+    toast('+20 XP', 'success');
+    trackDailyUsage();
+    fireConfetti();
   }
+  save();
+  render();
+  updateUserUI();
 }
 
 // ============================================================================
@@ -3595,9 +3710,39 @@ function renderTimer() {
     </div>`;
 }
 
+function restoreTimerState() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(TIMER_STORAGE_KEY) || 'null');
+    if (saved && ['pomodoro', 'shortBreak', 'longBreak', 'deep'].includes(saved.mode)) {
+      timerState = { ...timerState, ...saved };
+      if (timerState.running && Number.isFinite(Number(timerState.endAt))) {
+        timerState.seconds = Math.max(0, Math.ceil((timerState.endAt - Date.now()) / 1000));
+      } else {
+        timerState.running = false;
+        timerState.endAt = null;
+      }
+    }
+  } catch (error) {
+    localStorage.removeItem(TIMER_STORAGE_KEY);
+  }
+}
+
+function persistTimerState() {
+  try { localStorage.setItem(TIMER_STORAGE_KEY, JSON.stringify(timerState)); } catch (error) { console.warn('Could not save timer state:', error); }
+}
+
+function startTimerTicker() {
+  if (timerInterval) clearInterval(timerInterval);
+  syncTimer();
+  if (timerState.running) timerInterval = setInterval(syncTimer, 250);
+}
+
 function cleanupTimer() {
   if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
   timerState.running = false;
+  timerState.endAt = null;
+  persistTimerState();
+  updateTimerMiniWidget();
 }
 
 function setTimerMode(mode) {
@@ -3610,76 +3755,129 @@ function setTimerMode(mode) {
 
 function toggleTimer() {
   if (timerState.running) {
+    syncTimer();
+    if (!timerState.running) return;
+    timerState.seconds = Math.max(0, Math.ceil((timerState.endAt - Date.now()) / 1000));
     cleanupTimer();
+    persistTimerState();
     render();
-  } else {
-    const isFocusSession = timerState.mode !== 'shortBreak' && timerState.mode !== 'longBreak';
-    if (isFocusSession && !state.subjects.some(subject => subject.id === timerState.subjectId)) {
-      if (state.subjects.length === 0) {
-        toast(t('addSubjectFirstMsg'), 'warning');
-        switchView('subjects');
-      } else {
-        const subjectSelect = document.getElementById('timerSubject');
-        toast(state.user.language === 'ar' ? 'اختار المادة اللي هتذاكرها قبل بدء الجلسة' : 'Choose a subject before starting your session', 'warning');
-        if (subjectSelect) {
-          subjectSelect.focus();
-          subjectSelect.classList.add('ring-2', 'ring-indigo-500');
-          setTimeout(() => subjectSelect.classList.remove('ring-2', 'ring-indigo-500'), 1800);
-        }
-      }
-      return;
-    }
-    timerState.running = true;
-    trackDailyUsage();
-    const btn = document.getElementById('timerBtn');
-    if (btn) {
-      btn.innerHTML = `<i data-lucide="pause" class="w-5 h-5 inline me-2"></i>${t('pause')}`;
-      lucide.createIcons();
-    }
-    timerInterval = setInterval(() => {
-      timerState.seconds--;
-      if (timerState.seconds <= 0) {
-        cleanupTimer();
-        if (timerState.mode !== 'shortBreak' && timerState.mode !== 'longBreak') {
-          const duration = { pomodoro: 25, deep: 50 }[timerState.mode] || 25;
-          state.sessions.push({ id: 'ss' + Date.now(), subjectId: timerState.subjectId, duration, date: new Date().toISOString(), type: timerState.mode });
-          addXP(duration);
-          toast(`+${duration} XP ✓`, 'success');
-          fireConfetti();
-        }
-        toast(t('wellDone'), 'success');
-        playAlarmSound('timer');
-        const durations = { pomodoro: 25*60, shortBreak: 5*60, longBreak: 15*60, deep: 50*60 };
-        timerState.seconds = durations[timerState.mode];
-        save(); render();
-        return;
-      }
-      updateTimerDisplay();
-    }, 1000);
+    return;
   }
+
+  const isFocusSession = timerState.mode !== 'shortBreak' && timerState.mode !== 'longBreak';
+  if (isFocusSession && !state.subjects.some(subject => String(subject.id) === String(timerState.subjectId))) {
+    if (state.subjects.length === 0) {
+      toast(t('addSubjectFirstMsg'), 'warning');
+      switchView('subjects');
+    } else {
+      const subjectSelect = document.getElementById('timerSubject');
+      toast(state.user.language === 'ar' ? 'اختار المادة اللي هتذاكرها قبل بدء الجلسة' : 'Choose a subject before starting your session', 'warning');
+      if (subjectSelect) {
+        subjectSelect.focus();
+        subjectSelect.classList.add('ring-2', 'ring-indigo-500');
+        setTimeout(() => subjectSelect.classList.remove('ring-2', 'ring-indigo-500'), 1800);
+      }
+    }
+    return;
+  }
+
+  timerState.running = true;
+  timerState.endAt = Date.now() + timerState.seconds * 1000;
+  persistTimerState();
+  trackDailyUsage();
+  if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+  startTimerTicker();
+  updateTimerDisplay();
 }
 
 function resetTimer() {
   cleanupTimer();
   const durations = { pomodoro: 25*60, shortBreak: 5*60, longBreak: 15*60, deep: 50*60 };
   timerState.seconds = durations[timerState.mode];
+  persistTimerState();
   render();
 }
 
 function startTimerDisplay() { updateTimerDisplay(); }
 
+function formatTimerClock(seconds) {
+  const value = Math.max(0, Number(seconds) || 0);
+  return `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`;
+}
+
+function updateTimerMiniWidget() {
+  const widget = document.getElementById('timerMiniWidget');
+  if (!widget) return;
+  const appVisible = !document.getElementById('app')?.classList.contains('hidden');
+  widget.classList.toggle('hidden', !timerState.running || !appVisible);
+  const display = document.getElementById('timerMiniDisplay');
+  if (display) display.textContent = formatTimerClock(timerState.seconds);
+  const label = document.getElementById('timerMiniLabel');
+  const modeLabels = state.user.language === 'ar'
+    ? { pomodoro: 'جلسة تركيز', deep: 'جلسة تركيز عميق', shortBreak: 'استراحة قصيرة', longBreak: 'استراحة طويلة' }
+    : { pomodoro: 'Focus session', deep: 'Deep focus', shortBreak: 'Short break', longBreak: 'Long break' };
+  if (label) label.textContent = modeLabels[timerState.mode] || modeLabels.pomodoro;
+  const button = document.getElementById('timerMiniToggle');
+  if (button) {
+    button.innerHTML = `<i data-lucide="${timerState.running ? 'pause' : 'play'}" class="w-4 h-4"></i>`;
+    button.setAttribute('aria-label', timerState.running ? (state.user.language === 'ar' ? 'إيقاف المؤقت مؤقتًا' : 'Pause timer') : (state.user.language === 'ar' ? 'استئناف المؤقت' : 'Resume timer'));
+    if (window.lucide) lucide.createIcons({ root: button });
+  }
+  document.title = timerState.running ? `${formatTimerClock(timerState.seconds)} · ${BASE_DOCUMENT_TITLE}` : BASE_DOCUMENT_TITLE;
+}
+
+function completeTimer() {
+  if (!timerState.running) return;
+  const completedMode = timerState.mode;
+  timerState.running = false;
+  timerState.endAt = null;
+  if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+  if (completedMode !== 'shortBreak' && completedMode !== 'longBreak') {
+    const duration = { pomodoro: 25, deep: 50 }[completedMode] || 25;
+    state.sessions.push({ id: 'ss' + Date.now(), subjectId: timerState.subjectId, duration, date: new Date().toISOString(), type: completedMode });
+    addXP(duration);
+    toast(`+${duration} XP ✓`, 'success');
+    fireConfetti();
+  }
+  toast(t('wellDone'), 'success');
+  playAlarmSound('timer');
+  if ('Notification' in window && Notification.permission === 'granted') {
+    new Notification(state.user.language === 'ar' ? 'انتهى المؤقت' : 'Timer finished', { body: state.user.language === 'ar' ? 'أحسنت! انتهت جلستك.' : 'Well done! Your session is complete.' });
+  }
+  const durations = { pomodoro: 25*60, shortBreak: 5*60, longBreak: 15*60, deep: 50*60 };
+  timerState.seconds = durations[completedMode];
+  persistTimerState();
+  save();
+  updateTimerMiniWidget();
+  if (currentView === 'timer') render();
+}
+
+function syncTimer() {
+  if (!timerState.running || !Number.isFinite(Number(timerState.endAt))) {
+    updateTimerDisplay();
+    updateTimerMiniWidget();
+    return;
+  }
+  timerState.seconds = Math.max(0, Math.ceil((timerState.endAt - Date.now()) / 1000));
+  if (timerState.seconds <= 0) {
+    completeTimer();
+    return;
+  }
+  updateTimerDisplay();
+  updateTimerMiniWidget();
+}
+
 function updateTimerDisplay() {
   const display = document.getElementById('timerDisplay');
   const circle = document.getElementById('timerCircle');
-  if (!display) return;
-  const m = Math.floor(timerState.seconds / 60);
-  const s = timerState.seconds % 60;
-  display.textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  const clock = formatTimerClock(timerState.seconds);
+  if (display) display.textContent = clock;
   const durations = { pomodoro: 25*60, shortBreak: 5*60, longBreak: 15*60, deep: 50*60 };
   const total = durations[timerState.mode];
   const circumference = 2 * Math.PI * 90;
   const offset = circumference * (1 - timerState.seconds / total);
   if (circle) circle.setAttribute('stroke-dashoffset', offset);
+  updateTimerMiniWidget();
 }
 
 function setSound(s) {
@@ -4072,13 +4270,152 @@ function startLessonReminderChecks() {
   lessonReminderInterval = setInterval(checkLessonReminders, 15000);
 }
 
-window.addEventListener('focus', checkLessonReminders);
+  window.addEventListener('focus', checkLessonReminders);
+  
+  const STUDY_FILES_DB = 'studyflow_files_v1';
+
+function openStudyFilesDB() {
+  return new Promise((resolve, reject) => {
+    if (!('indexedDB' in window)) return reject(new Error('File storage is not supported'));
+    const request = indexedDB.open(STUDY_FILES_DB, 1);
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains('files')) request.result.createObjectStore('files');
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function storeStudyFile(id, blob) {
+  const db = await openStudyFilesDB();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction('files', 'readwrite');
+    transaction.objectStore('files').put(blob, id);
+    transaction.oncomplete = () => { db.close(); resolve(); };
+    transaction.onerror = () => { db.close(); reject(transaction.error); };
+  });
+}
+
+async function getStudyFile(id) {
+  const db = await openStudyFilesDB();
+  return new Promise((resolve, reject) => {
+    const request = db.transaction('files', 'readonly').objectStore('files').get(id);
+    request.onsuccess = () => { const file = request.result || null; db.close(); resolve(file); };
+    request.onerror = () => { db.close(); reject(request.error); };
+  });
+}
+
+async function deleteStudyFileBlob(id) {
+  const db = await openStudyFilesDB();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction('files', 'readwrite');
+    transaction.objectStore('files').delete(id);
+    transaction.oncomplete = () => { db.close(); resolve(); };
+    transaction.onerror = () => { db.close(); reject(transaction.error); };
+  });
+}
+
+function renderFileLibrary() {
+  const ar = state.user.language === 'ar';
+  const filteredFiles = studyFileFilter === 'all'
+    ? state.files
+    : state.files.filter(file => String(file.subjectId || 'none') === studyFileFilter);
+  const subjects = state.subjects;
+  const subjectName = id => subjects.find(subject => String(subject.id) === String(id))?.name || (ar ? 'بدون مادة' : 'Unassigned');
+  const options = subjects.map(subject => `<option value="${escapeHtml(String(subject.id))}">${escapeHtml(subject.name)}</option>`).join('');
+
+  return `
+    <div class="animate-fade-in max-w-6xl mx-auto space-y-6">
+      <section class="relative overflow-hidden bg-gradient-to-br from-indigo-600 via-violet-600 to-purple-700 rounded-3xl p-6 md:p-8 text-white shadow-xl">
+        <div class="relative flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-4"><div class="w-14 h-14 rounded-2xl bg-white/15 flex items-center justify-center"><i data-lucide="folder-open" class="w-7 h-7"></i></div><div><h3 class="text-2xl font-bold">${ar ? 'مكتبة ملفاتك الدراسية' : 'Your Study File Library'}</h3><p class="text-white/80 mt-1">${ar ? 'ارفع مراجعك، صنّفها حسب المادة، وافتحها للمذاكرة.' : 'Upload resources, organize them by subject, and open them to study.'}</p></div></div>
+          <label class="px-5 py-3 bg-white text-indigo-700 rounded-xl font-bold shadow-lg cursor-pointer inline-flex items-center gap-2 hover:bg-indigo-50"><i data-lucide="upload" class="w-5 h-5"></i>${ar ? 'رفع ملفات' : 'Upload files'}<input id="studyFilesInput" type="file" multiple class="hidden" onchange="uploadStudyFiles(this)"></label>
+        </div>
+      </section>
+      <section class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 flex flex-wrap items-end gap-4">
+        <div class="flex-1 min-w-[220px]"><label for="studyFileSubject" class="block text-sm font-bold mb-2">${ar ? 'صنّف الملفات حسب المادة' : 'Assign files to a subject'}</label><select id="studyFileSubject" class="w-full p-3 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700"><option value="">${ar ? 'بدون مادة' : 'Unassigned'}</option>${options}</select></div>
+        <div class="flex-1 min-w-[220px]"><label for="studyFileFilter" class="block text-sm font-bold mb-2">${ar ? 'عرض ملفات مادة' : 'Filter by subject'}</label><select id="studyFileFilter" onchange="studyFileFilter=this.value;render()" class="w-full p-3 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700"><option value="all" ${studyFileFilter === 'all' ? 'selected' : ''}>${ar ? 'كل المواد' : 'All subjects'}</option><option value="none" ${studyFileFilter === 'none' ? 'selected' : ''}>${ar ? 'بدون مادة' : 'Unassigned'}</option>${subjects.map(subject => `<option value="${escapeHtml(String(subject.id))}" ${studyFileFilter === String(subject.id) ? 'selected' : ''}>${escapeHtml(subject.name)}</option>`).join('')}</select></div>
+        <p class="text-xs text-slate-500 w-full">${ar ? 'تُحفظ الملفات على هذا المتصفح. يمكن معاينة PDF والصور والملفات النصية هنا.' : 'Files are stored in this browser. PDFs, images, and text files can be previewed here.'}</p>
+      </section>
+      ${filteredFiles.length ? `<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">${filteredFiles.slice().sort((a, b) => (b.uploadedAt || 0) - (a.uploadedAt || 0)).map(file => {
+        const subject = subjectName(file.subjectId);
+        const isImage = file.type?.startsWith('image/');
+        return `<article class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 card-hover flex flex-col gap-4"><div class="flex items-start gap-3"><div class="w-12 h-12 rounded-xl ${isImage ? 'bg-pink-100 text-pink-600 dark:bg-pink-950 dark:text-pink-300' : 'bg-indigo-100 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-300'} flex items-center justify-center shrink-0"><i data-lucide="${isImage ? 'image' : 'file-text'}" class="w-6 h-6"></i></div><div class="min-w-0 flex-1"><h4 class="font-bold truncate" title="${escapeHtml(file.name)}">${escapeHtml(file.name)}</h4><p class="text-xs text-slate-500 mt-1">${escapeHtml(subject)} · ${formatFileSize(file.size)}</p></div><button type="button" onclick="removeStudyFile('${escapeHtml(String(file.id))}')" class="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-950 rounded-lg" aria-label="${ar ? 'حذف الملف' : 'Delete file'}"><i data-lucide="trash-2" class="w-4 h-4"></i></button></div><button type="button" onclick="openStudyFile('${escapeHtml(String(file.id))}')" class="w-full py-3 gradient-bg text-white rounded-xl font-bold flex items-center justify-center gap-2"><i data-lucide="book-open" class="w-4 h-4"></i>${ar ? 'فتح للمذاكرة' : 'Open to study'}</button></article>`;
+      }).join('')}</div>` : `<div class="bg-white dark:bg-slate-900 rounded-2xl p-12 border border-slate-200 dark:border-slate-800 text-center"><div class="w-20 h-20 mx-auto empty-illustration rounded-2xl flex items-center justify-center mb-4"><i data-lucide="files" class="w-10 h-10 text-indigo-500"></i></div><h3 class="text-xl font-bold mb-2">${ar ? 'لا توجد ملفات هنا بعد' : 'No files here yet'}</h3><p class="text-slate-500">${ar ? 'ارفع أول ملف واجمع مراجعك الدراسية في مكان واحد.' : 'Upload your first file and keep your study resources together.'}</p></div>`}
+    </div>`;
+}
+
+function formatFileSize(bytes) {
+  const size = Number(bytes) || 0;
+  if (size < 1024 * 1024) return `${Math.max(1, Math.round(size / 1024))} KB`;
+  return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+async function uploadStudyFiles(input) {
+  const files = Array.from(input.files || []);
+  const subjectId = document.getElementById('studyFileSubject')?.value || null;
+  input.value = '';
+  if (!files.length) return;
+  for (const file of files) {
+    if (file.size > 100 * 1024 * 1024) {
+      toast(state.user.language === 'ar' ? `الملف ${file.name} أكبر من 100 ميجابايت.` : `${file.name} is larger than 100 MB.`, 'warning');
+      continue;
+    }
+    const id = `doc_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    try {
+      await storeStudyFile(id, file);
+      state.files.push({ id, name: file.name, type: file.type || '', size: file.size, subjectId, uploadedAt: Date.now() });
+    } catch (error) {
+      console.error('Could not store study file:', error);
+      toast(state.user.language === 'ar' ? 'تعذر حفظ الملف في هذا المتصفح.' : 'Could not save this file in the browser.', 'error');
+    }
+  }
+  save();
+  render();
+  if (state.files.length) toast(state.user.language === 'ar' ? 'تم حفظ الملفات ✓' : 'Files saved ✓', 'success');
+}
+
+async function openStudyFile(id) {
+  const file = state.files.find(item => String(item.id) === String(id));
+  if (!file) return;
+  try {
+    const blob = await getStudyFile(file.id);
+    if (!blob) throw new Error('File data is missing');
+    if (activeStudyFileUrl) URL.revokeObjectURL(activeStudyFileUrl);
+    activeStudyFileUrl = URL.createObjectURL(blob);
+    const ar = state.user.language === 'ar';
+    const type = file.type || blob.type || '';
+    const extension = file.name.split('.').pop()?.toLowerCase() || '';
+    let preview;
+    if (type.startsWith('image/')) {
+      preview = `<div class="h-[70vh] flex items-center justify-center bg-slate-100 dark:bg-slate-950 rounded-xl overflow-auto"><img src="${activeStudyFileUrl}" alt="${escapeHtml(file.name)}" class="max-w-full max-h-full object-contain"></div>`;
+    } else if (type === 'application/pdf' || extension === 'pdf') {
+      preview = `<iframe src="${activeStudyFileUrl}" title="${escapeHtml(file.name)}" class="w-full h-[72vh] rounded-xl bg-slate-100"></iframe>`;
+    } else if (type.startsWith('text/') || ['txt', 'md', 'csv', 'log', 'json', 'xml'].includes(extension)) {
+      preview = `<div class="h-[70vh] overflow-auto bg-slate-50 dark:bg-slate-950 rounded-xl p-5"><pre class="whitespace-pre-wrap break-words text-sm leading-7">${escapeHtml(await blob.text())}</pre></div>`;
+    } else {
+      preview = `<div class="p-12 text-center bg-slate-50 dark:bg-slate-950 rounded-xl"><i data-lucide="file-down" class="w-12 h-12 mx-auto text-indigo-500 mb-4"></i><p class="font-bold mb-4">${ar ? 'معاينة هذا النوع غير مدعومة داخل الصفحة.' : 'This file type cannot be previewed inline.'}</p><a href="${activeStudyFileUrl}" target="_blank" rel="noopener" download="${escapeHtml(file.name)}" class="inline-flex px-5 py-3 gradient-bg text-white rounded-xl font-bold">${ar ? 'فتح أو تنزيل الملف' : 'Open or download'}</a></div>`;
+    }
+    openModal(`<div class="p-4 sm:p-6"><div class="flex items-center justify-between gap-3 mb-4"><div class="min-w-0"><h3 class="font-bold truncate">${escapeHtml(file.name)}</h3><p class="text-xs text-slate-500 mt-1">${escapeHtml(state.subjects.find(subject => String(subject.id) === String(file.subjectId))?.name || (ar ? 'بدون مادة' : 'Unassigned'))}</p></div><button type="button" onclick="closeModal()" class="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg" aria-label="${ar ? 'إغلاق' : 'Close'}"><i data-lucide="x" class="w-5 h-5"></i></button></div>${preview}</div>`, true);
+  } catch (error) {
+    console.error('Could not open study file:', error);
+    toast(state.user.language === 'ar' ? 'تعذر فتح الملف؛ ربما لم يعد موجودًا في تخزين المتصفح.' : 'Could not open the file; it may no longer be available in browser storage.', 'error');
+  }
+}
+
+async function removeStudyFile(id) {
+  const file = state.files.find(item => String(item.id) === String(id));
+  if (!file) return;
+  if (!confirm(state.user.language === 'ar' ? `حذف الملف «${file.name}»؟` : `Delete “${file.name}”?`)) return;
+  try { await deleteStudyFileBlob(file.id); } catch (error) { console.warn('Could not remove stored file:', error); }
+  state.files = state.files.filter(item => String(item.id) !== String(id));
+  save();
+  render();
+  toast(t('deleted'), 'info');
+}
 
 function renderTasks() {
-  const tasks = state.tasks.slice().sort((a, b) => {
-    if (a.completed !== b.completed) return a.completed ? 1 : -1;
-    return new Date(a.dueDate) - new Date(b.dueDate);
-  });
+  const tasks = orderTasks(state.tasks);
   
   return `
     <div class="animate-fade-in space-y-6">
@@ -4101,13 +4438,13 @@ function renderTasks() {
             const subj = state.subjects.find(s => s.id === tk.subjectId);
             return `
               <div class="p-4 hover:bg-slate-50 dark:hover:bg-slate-800/50 flex items-center gap-3">
-                <button onclick="toggleTask('${tk.id}')" class="w-6 h-6 rounded-md border-2 flex items-center justify-center flex-shrink-0 ${tk.completed ? 'bg-green-500 border-green-500' : 'border-slate-300'}">
+                <button type="button" onclick="toggleTask(this)" data-task-index="${state.tasks.indexOf(tk)}" aria-pressed="${Boolean(tk.completed)}" aria-label="${tk.completed ? (state.user.language === 'ar' ? 'إلغاء إكمال' : 'Mark incomplete') : (state.user.language === 'ar' ? 'إكمال المهمة' : 'Mark complete')}: ${escapeHtml(tk.title)}" class="w-6 h-6 rounded-md border-2 flex items-center justify-center flex-shrink-0 ${tk.completed ? 'bg-green-500 border-green-500' : 'border-slate-300'}">
                   ${tk.completed ? '<i data-lucide="check" class="w-4 h-4 text-white"></i>' : ''}
                 </button>
                 <div class="flex-1 min-w-0">
-                  <p class="font-medium ${tk.completed ? 'line-through text-slate-400' : ''}">${tk.title}</p>
+                  <p class="font-medium ${tk.completed ? 'line-through text-slate-400' : ''}">${escapeHtml(tk.title)}</p>
                   <div class="flex items-center gap-2 mt-1 flex-wrap">
-                    ${subj ? `<span class="text-xs px-2 py-0.5 rounded-full" style="background:${subj.color}20; color:${subj.color}">${subj.name}</span>` : ''}
+                    ${subj ? `<span class="text-xs px-2 py-0.5 rounded-full" style="background:${subj.color}20; color:${subj.color}">${escapeHtml(subj.name)}</span>` : ''}
                     <span class="text-xs text-slate-500 flex items-center gap-1"><i data-lucide="calendar" class="w-3 h-3"></i>${tk.dueDate}</span>
                   </div>
                 </div>
@@ -4123,7 +4460,7 @@ function renderTasks() {
 function openTaskModal(id = null) {
   if (state.subjects.length === 0) { toast(t('addSubjectFirst'), 'error'); switchView('subjects'); return; }
   const task = id ? state.tasks.find(t => t.id === id) : null;
-  const today = new Date().toISOString().split('T')[0];
+  const today = getTodayStr();
   
   openModal(`
     <div class="p-6">
@@ -4170,7 +4507,7 @@ function handleTaskSubmit(e, id) {
     const task = state.tasks.find(t => t.id === id);
     if (task) Object.assign(task, { title: f.get('title'), subjectId: f.get('subjectId'), dueDate: f.get('dueDate'), priority: f.get('priority') });
   } else {
-    state.tasks.push({ id: 't' + Date.now(), title: f.get('title'), subjectId: f.get('subjectId') || null, dueDate: f.get('dueDate'), priority: f.get('priority'), completed: false });
+    state.tasks.push({ id: createUniqueTaskId(), title: f.get('title'), subjectId: f.get('subjectId') || null, dueDate: f.get('dueDate'), priority: f.get('priority'), completed: false });
   }
   save(); closeModal(); render(); updateUserUI(); toast(t('saved'), 'success');
 }
@@ -4573,6 +4910,7 @@ function importData() {
       try {
         const data = JSON.parse(event.target.result);
         state = { ...state, ...data };
+        normalizeTaskIds();
         save(); render(); updateUserUI();
         toast(state.user.language === 'ar' ? 'تم الاستيراد ✓' : 'Imported ✓', 'success');
       } catch (err) {
@@ -4592,13 +4930,14 @@ function clearAllData() {
   
   const lang = state.user.language;
   const theme = state.user.theme;
+  const savedStudyFiles = Array.isArray(state.files) ? state.files.slice() : [];
   state = {
     user: { name: '', level: 1, xp: 0, streak: 0, lastActiveDate: null, language: lang, theme: theme, dailyGoal: 3, onboarded: false, createdAt: null },
-    subjects: [], sessions: [], lessons: [], tasks: [], flashcards: [], notes: [], badges: [], activeDays: [], aiMessages: [], audioLabels: { lessons: '', timer: '' },
+    subjects: [], sessions: [], lessons: [], tasks: [], flashcards: [], files: [], notes: [], badges: [], activeDays: [], aiMessages: [], audioLabels: { lessons: '', timer: '' },
     aiMemory: { lastSubjectMentioned: null, lastAction: null, conversationTopics: [], userPreferences: {} }
   };
   localStorage.removeItem(STORAGE_KEY);
-  Promise.allSettled([deleteAlarmFile('lessons'), deleteAlarmFile('timer')]);
+  Promise.allSettled([deleteAlarmFile('lessons'), deleteAlarmFile('timer'), ...savedStudyFiles.map(file => deleteStudyFileBlob(file.id))]);
   document.getElementById('app').classList.add('hidden');
   document.getElementById('onboarding').classList.remove('hidden');
   initOnboarding();
@@ -4606,8 +4945,8 @@ function clearAllData() {
 
 function showNotifications() {
   const todayStr = getTodayStr();
-  const todayLessons = state.lessons.filter(l => l.start.startsWith(todayStr));
-  const todayTasks = state.tasks.filter(t => t.dueDate === todayStr && !t.completed);
+      const todayLessons = state.lessons.filter(l => l.start.startsWith(todayStr));
+  const todayTasks = state.tasks.filter(t => t.dueDate <= todayStr && !t.completed);
   
   openModal(`
     <div class="p-6">
@@ -4740,6 +5079,7 @@ function handleOnboardingSubmit() {
   state.user.language = onbLang;
   state.user.dailyGoal = parseInt(goalInput.value) || 3;
   state.user.onboarded = true;
+  
   state.user.createdAt = new Date().toISOString();
   
   save();
@@ -4762,6 +5102,7 @@ function handleOnboardingSubmit() {
 // INIT
 // ============================================================================
 const hasData = load();
+restoreTimerState();
 
 document.getElementById('menuBtn').addEventListener('click', toggleSidebar);
 document.getElementById('langToggleBtn').addEventListener('click', toggleLang);
@@ -4771,7 +5112,9 @@ document.getElementById('sidebarOverlay').addEventListener('click', closeSidebar
 
 document.getElementById('modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
-window.addEventListener('beforeunload', () => { cleanupTimer(); save(); });
+window.addEventListener('beforeunload', () => { persistTimerState(); save(); });
+document.addEventListener('visibilitychange', () => { if (timerState.running) syncTimer(); });
+window.addEventListener('focus', () => { if (timerState.running) syncTimer(); });
 
 if (hasData && state.user.onboarded) {
   document.getElementById('onboarding').classList.add('hidden');
@@ -4780,6 +5123,7 @@ if (hasData && state.user.onboarded) {
 } else {
   initOnboarding();
 }
+if (timerState.running) startTimerTicker();
 
 console.log('🚀 StudyFlow Pro v4 - AI Ready!');
 </script>
